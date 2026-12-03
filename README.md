@@ -249,6 +249,8 @@ do:
 - `useSearchField()` for a search input: search as you type, Enter / Shift+Enter to
   step through results, Escape to close.
 - `useFindShortcut(ref)` makes Cmd/Ctrl+F open your search instead of the browser's.
+  Only the plain shortcut: Shift and Alt combinations are left to the browser and your
+  app.
 
 `useSearchField` also gives you `spokenCountLabel` ("Result 3 of 12") and `announcement`
 for an `aria-live` region. The announcement is filled in once the search finishes and

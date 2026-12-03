@@ -190,6 +190,11 @@ export const SearchShortcut: Story = {
     const pages = canvas.getByRole("region", { name: "Document" });
     pages.focus();
 
+    // Shift and Alt combinations belong to the browser and the app.
+    await userEvent.keyboard("{Control>}{Shift>}f{/Shift}{/Control}");
+    await userEvent.keyboard("{Control>}{Alt>}f{/Alt}{/Control}");
+    await expect(canvas.queryByRole("searchbox")).toBeNull();
+
     await userEvent.keyboard("{Control>}f{/Control}");
     await expect(canvas.getByRole("searchbox")).toHaveFocus();
 
