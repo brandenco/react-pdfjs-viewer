@@ -150,6 +150,48 @@ const workerSrc = "/pdf.worker.min.mjs";
 that yourself, you can leave it out. To share one worker across several documents, pass
 a `PDFWorker` as `documentOptions={{ worker }}`.
 
+### pdf.js assets
+
+Some documents need data files that pdf.js fetches while rendering: CMaps, standard
+fonts, image decoders and a color profile. They ship in `pdfjs-dist`, but neither pdf.js
+nor this library serves them, and the viewer doesn't set their URLs. Without them, text
+or images in those documents can render wrong or not at all, and pdf.js logs a warning.
+Serve the folders yourself and pass their URLs in `documentOptions`:
+
+| Option                | Folder in `pdfjs-dist` | Used for                                                                 |
+| --------------------- | ---------------------- | ------------------------------------------------------------------------ |
+| `cMapUrl`             | `cmaps/`               | Text in fonts with predefined CMaps, mostly Chinese, Japanese and Korean |
+| `standardFontDataUrl` | `standard_fonts/`      | The 14 standard fonts (Helvetica, Times, …) when they aren't embedded    |
+| `wasmUrl`             | `wasm/`                | JPEG 2000 and JBIG2 image decoders, color management                     |
+| `iccUrl`              | `iccs/`                | The CMYK color profile                                                   |
+
+```tsx
+import type { PdfViewerProviderProps } from "@brandenco/react-pdfjs-viewer/headless";
+
+// The four folders, copied from node_modules/pdfjs-dist at build time. Absolute, because
+// the worker resolves relative URLs against its own script's URL.
+const assets = new URL("/pdfjs/", window.location.href).href;
+
+const documentOptions: PdfViewerProviderProps["documentOptions"] = {
+  cMapUrl: `${assets}cmaps/`,
+  iccUrl: `${assets}iccs/`,
+  standardFontDataUrl: `${assets}standard_fonts/`,
+  wasmUrl: `${assets}wasm/`,
+};
+
+<PdfViewer src="/file.pdf" workerSrc={workerSrc} documentOptions={documentOptions} />;
+```
+
+- Each URL needs its trailing slash.
+- The files must match your `pdfjs-dist` version, like the worker. Copy them in your
+  build rather than committing them, and put the version in the path if you cache them
+  long-term.
+- `window` isn't defined during server rendering, so build the URL in client-only code,
+  or from your site's origin.
+
+For untrusted documents: the viewer never runs a document's JavaScript, and XFA forms
+stay off unless you set `enableXfa: true`.
+
 ### Entry points
 
 | Import                                   | What's in it                                                                            |
@@ -208,7 +250,7 @@ open your own PDF from there.
 | -------------------- | ----------------------------------------------------- | -------------- | ---- | ---------------------------------------------------------------------------------------------------------- |
 | `src`                | `string \| URL \| Uint8Array \| ArrayBuffer \| null`  |                | live | The document. A new value (by identity) loads a new document.                                              |
 | `workerSrc`          | `string`                                              |                | live | URL of the pdf.js worker. A new value reloads. See [pdf.js worker](#pdfjs-worker).                         |
-| `documentOptions`    | pdf.js `DocumentInitParameters` without `url`, `data` |                | load | Passed to `getDocument()`: `password`, `cMapUrl`, `httpHeaders`, `worker`, …                               |
+| `documentOptions`    | pdf.js `DocumentInitParameters` without `url`, `data` |                | load | Passed to `getDocument()`: `password`, `httpHeaders`, `worker`, [asset URLs](#pdfjs-assets), …             |
 | `filename`           | `string`                                              | from the URL   | live | Download filename. Falls back to the URL's filename, then `document.pdf`.                                  |
 | `initialScale`       | `number \| "page-width" \| "page-fit"`                | `"page-fit"`   | load | Starting zoom. 1 is 100% (see [Scale units](#scale-units)).                                                |
 | `initialPage`        | `number`                                              | `1`            | load | 1-based starting page.                                                                                     |
@@ -631,18 +673,19 @@ error.
 
 ## Migrating from pdf.js `PDFViewer`
 
-| pdf.js                                        | This library                                                                                                           |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `PDFViewer.currentScale`, `scalechanging`     | `useZoom().scale` and `setScale`, in the same units ([Scale units](#scale-units))                                      |
-| `currentScaleValue = "page-fit"`              | `useZoom().zoomTo("page-fit")`, or `initialScale="page-fit"`                                                           |
-| `currentPageNumber`, `pagechanging`           | `usePageNavigation()`                                                                                                  |
-| `pagesRotation`                               | `useRotation()`                                                                                                        |
-| `PDFFindController`, `updatefindmatchescount` | `useSearch()`: `matches`, `activeIndex`, `pagesSearched`                                                               |
-| `PDFLinkService`                              | Built into `<PdfPages>` (`annotations`, `externalLinkTarget`); `goToDestination`                                       |
-| `PDFThumbnailViewer`                          | `<PdfThumbnails>`                                                                                                      |
-| Text layer, annotation layer                  | Built into `<PdfPages>`, styled by `core.css`. Links only: form fields are drawn on the canvas but aren't interactive. |
-| `spreadMode`, `scrollMode`                    | Not supported. Pages are always one vertical column.                                                                   |
-| `PDFViewer` container CSS (`pdf_viewer.css`)  | `core.css`                                                                                                             |
+| pdf.js                                            | This library                                                                                                           |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `PDFViewer.currentScale`, `scalechanging`         | `useZoom().scale` and `setScale`, in the same units ([Scale units](#scale-units))                                      |
+| `currentScaleValue = "page-fit"`                  | `useZoom().zoomTo("page-fit")`, or `initialScale="page-fit"`                                                           |
+| `currentPageNumber`, `pagechanging`               | `usePageNavigation()`                                                                                                  |
+| `pagesRotation`                                   | `useRotation()`                                                                                                        |
+| `PDFFindController`, `updatefindmatchescount`     | `useSearch()`: `matches`, `activeIndex`, `pagesSearched`                                                               |
+| `PDFLinkService`                                  | Built into `<PdfPages>` (`annotations`, `externalLinkTarget`); `goToDestination`                                       |
+| `PDFThumbnailViewer`                              | `<PdfThumbnails>`                                                                                                      |
+| Text layer, annotation layer                      | Built into `<PdfPages>`, styled by `core.css`. Links only: form fields are drawn on the canvas but aren't interactive. |
+| `spreadMode`, `scrollMode`                        | Not supported. Pages are always one vertical column.                                                                   |
+| `getDocument()` options (`cMapUrl`, `wasmUrl`, …) | `documentOptions`, the same object ([pdf.js assets](#pdfjs-assets))                                                    |
+| `PDFViewer` container CSS (`pdf_viewer.css`)      | `core.css`                                                                                                             |
 
 Coming from pdf.js, you don't need any scale conversion: a scale of 1 means the same
 thing in both.
