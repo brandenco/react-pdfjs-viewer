@@ -16,6 +16,7 @@ import {
   SearchIcon,
   SidebarIcon,
 } from "./icons.tsx";
+import { useUiLabels } from "./labels.ts";
 import { useShell } from "./PdfViewerShell.tsx";
 import { ToolbarButton } from "./ToolbarButton.tsx";
 
@@ -36,11 +37,12 @@ export function SidebarToggleButton(props: SidebarToggleButtonProps): ReactNode 
   const sidebar = useSidebar();
   const shell = useShell();
   const sidebarId = props.controls ?? shell?.sidebarId;
+  const labels = useUiLabels();
   return (
     <ToolbarButton
       className={props.className}
       style={props.style}
-      label="Sidebar"
+      label={labels.sidebar}
       aria-expanded={sidebar.isOpen}
       aria-controls={sidebarId}
       onClick={sidebar.toggle}
@@ -68,11 +70,12 @@ export function SearchToggleButton(props: SearchToggleButtonProps): ReactNode {
   const isOpen = props.isOpen ?? search.isOpen;
   const onOpenChange = props.onOpenChange ?? search.setOpen;
   const searchBarId = props.controls ?? shell?.searchBarId;
+  const labels = useUiLabels();
   return (
     <ToolbarButton
       className={props.className}
       style={props.style}
-      label="Search"
+      label={labels.search}
       aria-expanded={isOpen}
       // Only reference the search bar while it exists in the DOM.
       aria-controls={isOpen ? searchBarId : undefined}
@@ -88,11 +91,12 @@ export function SearchToggleButton(props: SearchToggleButtonProps): ReactNode {
 export function RotateButton(props: StyleProps): ReactNode {
   const { rotateClockwise } = useRotation();
   const hasDocument = usePdfViewerState((state) => state.document !== null);
+  const labels = useUiLabels();
   return (
     <ToolbarButton
       className={props.className}
       style={props.style}
-      label="Rotate clockwise"
+      label={labels.rotateClockwise}
       disabled={!hasDocument}
       onClick={rotateClockwise}
     >
@@ -104,15 +108,12 @@ export function RotateButton(props: StyleProps): ReactNode {
 /** Prints the document. Disabled when its permissions don't allow printing. */
 export function PrintButton(props: StyleProps): ReactNode {
   const { print, canPrint, isPrinting, progress } = usePrint();
+  const labels = useUiLabels();
   return (
     <ToolbarButton
       className={props.className}
       style={props.style}
-      label={
-        progress
-          ? `Preparing to print: page ${progress.pagesRendered} of ${progress.pageCount}`
-          : "Print"
-      }
+      label={progress ? labels.printProgress(progress) : labels.print}
       disabled={!canPrint || isPrinting}
       aria-busy={isPrinting}
       onClick={() => {
@@ -133,12 +134,13 @@ export interface FullscreenButtonProps extends StyleProps {
 export function FullscreenButton(props: FullscreenButtonProps): ReactNode {
   const shell = useShell();
   const fullscreen = useFullscreen(props.target ?? shell?.rootRef ?? NO_TARGET);
+  const labels = useUiLabels();
   if (!fullscreen.isSupported || (!props.target && !shell)) return null;
   return (
     <ToolbarButton
       className={props.className}
       style={props.style}
-      label="Full screen"
+      label={labels.fullscreen}
       aria-pressed={fullscreen.isFullscreen}
       onClick={() => {
         fullscreen.toggle().catch(reportError);
@@ -154,11 +156,12 @@ const NO_TARGET: RefObject<Element | null> = { current: null };
 /** Saves the original PDF. */
 export function DownloadButton(props: StyleProps): ReactNode {
   const { download, canDownload, isDownloading } = useDownload();
+  const labels = useUiLabels();
   return (
     <ToolbarButton
       className={props.className}
       style={props.style}
-      label="Download"
+      label={labels.download}
       disabled={!canDownload || isDownloading}
       onClick={() => {
         download().catch(reportError);

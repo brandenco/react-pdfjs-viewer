@@ -2,9 +2,10 @@
 
 import { useEffect, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
-import { usePdfViewerState, usePdfViewerStore } from "./context.tsx";
+import { useLabels, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
 import { useSearch, type Search } from "./hooks.ts";
 import { isImeConfirmation } from "./keyboard.ts";
+import type { SearchCountInfo } from "./labels.ts";
 
 /** Props for the search `<input>`. Spread them; add your own label. */
 export interface SearchFieldInputProps {
@@ -30,9 +31,15 @@ export interface SearchFieldOptions {
 
 export interface SearchField {
   inputProps: SearchFieldInputProps;
-  /** Short result count for display: "3 / 12", "3 / 12+" while scanning, "No results". */
+  /**
+   * Short result count for display: "3 / 12", "3 / 12+" while scanning, "No results".
+   * Empty without a query. Set with the provider's `labels.searchCount`.
+   */
   countLabel: string;
-  /** The same as a sentence for screen readers: "Result 3 of 12, still searching". */
+  /**
+   * The same as a sentence for screen readers: "Result 3 of 12, still searching". Set
+   * with the provider's `labels.searchCountSpoken`.
+   */
   spokenCountLabel: string;
   /**
    * For an `aria-live` region: the spoken count once the search is done and typing has
@@ -55,6 +62,7 @@ export function useSearchField(options: SearchFieldOptions = {}): SearchField {
   const [query, setQuery] = useState(search.query);
   const [isTyping, setIsTyping] = useState(false);
   const onEscape = options.onEscape ?? (() => search.setOpen(false));
+  const labels = useLabels();
 
   const store = usePdfViewerStore();
   // A new document (or the first one, if the user typed while it loaded) is searched
@@ -82,7 +90,8 @@ export function useSearchField(options: SearchFieldOptions = {}): SearchField {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [query, isTyping, announceDelay]);
 
-  const spoken = spokenCountLabel(search);
+  const count = searchCountInfo(search);
+  const spoken = count ? labels.searchCountSpoken(count) : "";
   return {
     inputProps: {
       type: "search",
@@ -103,34 +112,19 @@ export function useSearchField(options: SearchFieldOptions = {}): SearchField {
         }
       },
     },
-    countLabel: shortCountLabel(search),
+    countLabel: count ? labels.searchCount(count) : "",
     spokenCountLabel: spoken,
     announcement: search.status === "done" && !isTyping ? spoken : "",
     search,
   };
 }
 
-/** "3 / 12", with a "+" while pages are still being scanned. */
-function shortCountLabel(search: Search): string {
-  if (search.query.trim() === "") return "";
-
-  const total = search.matches.length;
-  const isSearching = search.status === "searching";
-  if (total === 0) return isSearching ? "…" : "No results";
-
-  const position = search.activeIndex === -1 ? "–" : String(search.activeIndex + 1);
-  return `${position} / ${total}${isSearching ? "+" : ""}`;
-}
-
-/** The same count as a sentence, e.g. "Result 3 of 12, still searching". */
-function spokenCountLabel(search: Search): string {
-  if (search.query.trim() === "") return "";
-
-  const total = search.matches.length;
-  const isSearching = search.status === "searching";
-  if (total === 0) return isSearching ? "Searching" : "No results";
-
-  const position = search.activeIndex === -1 ? "" : `Result ${search.activeIndex + 1} of `;
-  const count = position ? String(total) : `${total} results`;
-  return `${position}${count}${isSearching ? ", still searching" : ""}`;
+/** What the result count is built from, or `null` without a query (no count to show). */
+function searchCountInfo(search: Search): SearchCountInfo | null {
+  if (search.query.trim() === "") return null;
+  return {
+    current: search.activeIndex === -1 ? null : search.activeIndex + 1,
+    total: search.matches.length,
+    isSearching: search.status === "searching",
+  };
 }

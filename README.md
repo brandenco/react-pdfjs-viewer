@@ -50,7 +50,7 @@ If you're picking a PDF viewer for React, you're usually choosing between:
 This library sits in between. You get a complete viewer in one component, and every
 part of it is a React component or hook you can replace, restyle, or use on its own.
 The state lives in hooks, so your components can read and drive the viewer directly.
-It stays small too: a viewer with the full UI is 22.4 kB gzipped up front, with pdf.js
+It stays small too: a viewer with the full UI is 23.9 kB gzipped up front, with pdf.js
 loaded on demand (see [Entry points](#entry-points)).
 
 ## Getting started
@@ -76,9 +76,33 @@ The viewer fills its container, so give the container a height.
 
 `src` accepts a URL string, a `URL`, or the file's bytes (`Uint8Array` or `ArrayBuffer`).
 Other props set the starting zoom, page and sidebar state and the download filename,
-pass options through to pdf.js' `getDocument()` (passwords, cMaps, HTTP headers), and add
-`onDocumentLoad` and `onError` callbacks. [`CompleteViewer.tsx`](example/src/examples/CompleteViewer.tsx)
+pass options through to pdf.js' `getDocument()` (passwords, cMaps, HTTP headers), translate
+the viewer's text (`labels`), and add `onDocumentLoad` and `onError` callbacks. [`CompleteViewer.tsx`](example/src/examples/CompleteViewer.tsx)
 shows them all.
+
+### Translating the viewer
+
+Every text the viewer sets, such as accessible names, the loading and error messages and
+the search result count, can be replaced with the provider's `labels` prop (also on
+`<PdfViewer>`). Pass only what you change; the rest stays English. Texts that include
+values are functions, so you can order the words and pluralize:
+
+```tsx
+const labels: Partial<PdfViewerLabels> = {
+  document: "Dokument",
+  thumbnail: ({ label, pageNumber }) =>
+    label === String(pageNumber) ? `Seite ${label}` : `Seite ${label} (${pageNumber})`,
+  searchCount: ({ current, total, isSearching }) =>
+    total === 0 ? "Keine Treffer" : `${current ?? "–"} von ${total}${isSearching ? "+" : ""}`,
+};
+
+<PdfViewer src="/file.pdf" labels={labels} />;
+```
+
+Define the object outside your component (or with `useMemo`), since a new one re-renders
+every component that reads it. The `PdfViewerLabels` type lists every key. The English
+defaults are exported as `defaultLabels` (headless components and hooks) and
+`defaultUiLabels` (the UI components).
 
 ### pdf.js worker
 
@@ -137,9 +161,9 @@ they're needed.
 
 | You use                   | JS      |
 | ------------------------- | ------- |
-| The provider and one hook | 5.4 kB  |
-| `PdfPages` and a hook     | 12.7 kB |
-| `<PdfViewer>`             | 22.4 kB |
+| The provider and one hook | 5.5 kB  |
+| `PdfPages` and a hook     | 13.5 kB |
+| `<PdfViewer>`             | 23.9 kB |
 
 ## Composing your own viewer
 
@@ -222,7 +246,9 @@ do:
 
 `useSearchField` also gives you `spokenCountLabel` ("Result 3 of 12") and `announcement`
 for an `aria-live` region. The announcement is filled in once the search finishes and
-the user has stopped typing for `announceDelay` (500 ms by default).
+the user has stopped typing for `announceDelay` (500 ms by default). Both counts, and
+`usePageField`'s "of 40", come from the provider's `labels` (see
+[Translating the viewer](#translating-the-viewer)).
 
 For a custom outline tree, `useOutlineEntry(outline, item)` gives each entry its expanded
 state, whether it's the current entry (or a collapsed parent of it), and a `select()`

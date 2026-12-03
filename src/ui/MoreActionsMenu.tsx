@@ -23,6 +23,7 @@ import {
   PrintIcon,
   RotateClockwiseIcon,
 } from "./icons.tsx";
+import { useUiLabels } from "./labels.ts";
 import { useShell } from "./PdfViewerShell.tsx";
 import { useMenuButton, usePopoverSupport } from "./use-menu-button.ts";
 
@@ -58,6 +59,7 @@ function Menu(props: StyleProps): ReactNode {
   const { download, canDownload, isDownloading } = useDownload();
   const shell = useShell();
   const fullscreen = useFullscreen(shell?.rootRef ?? NO_TARGET);
+  const labels = useUiLabels();
 
   // Ties the menu to its trigger for CSS anchor positioning.
   const anchor: CSSProperties & Record<`--${string}`, string> = {
@@ -91,7 +93,7 @@ function Menu(props: StyleProps): ReactNode {
         id={`${id}-trigger`}
         type="button"
         className="rpv-button"
-        aria-label="More actions"
+        aria-label={labels.moreActions}
         style={anchor}
       >
         <MoreIcon />
@@ -125,20 +127,20 @@ function Menu(props: StyleProps): ReactNode {
             <span className="rpv-menu-icon" aria-hidden="true">
               <HandIcon />
             </span>
-            Hand tool
+            {labels.handTool}
           </button>
-          {item("Rotate clockwise", <RotateClockwiseIcon />, rotateClockwise, !hasDocument)}
+          {item(labels.rotateClockwise, <RotateClockwiseIcon />, rotateClockwise, !hasDocument)}
           {fullscreen.isSupported &&
             shell &&
             item(
-              fullscreen.isFullscreen ? "Exit full screen" : "Full screen",
+              fullscreen.isFullscreen ? labels.exitFullscreen : labels.fullscreen,
               fullscreen.isFullscreen ? <ExitFullscreenIcon /> : <EnterFullscreenIcon />,
               () => {
                 fullscreen.toggle().catch(reportError);
               },
             )}
           {item(
-            "Print",
+            labels.print,
             <PrintIcon />,
             () => {
               print().catch(reportError);
@@ -146,7 +148,7 @@ function Menu(props: StyleProps): ReactNode {
             !canPrint || isPrinting,
           )}
           {item(
-            "Download",
+            labels.download,
             <DownloadIcon />,
             () => {
               download().catch(reportError);

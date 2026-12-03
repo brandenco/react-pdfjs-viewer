@@ -5,6 +5,10 @@
 // The complete viewer
 export { PdfViewer, type PdfViewerProps } from "./ui/PdfViewer.tsx";
 
+// The UI components' English text, merged under the provider's `labels`
+export { defaultUiLabels } from "./ui/labels.ts";
+export type { PdfViewerUiLabels } from "./headless/labels.ts";
+
 // Composable pieces
 export {
   PdfViewerBody,

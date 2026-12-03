@@ -39,6 +39,10 @@ export interface PdfPageProps {
   pageIndex: number;
   /** Total number of pages, for screen readers (`aria-setsize`). */
   pageCount: number;
+  /** The page's accessible name. */
+  label: string;
+  /** Name for a link over no text (see `nameLinks`). */
+  unnamedLinkLabel: string;
   /** The pdf.js viewport scale: the user's zoom × PDF-to-CSS units. */
   cssScale: number;
   /** The viewer's rotation, added to the page's own. */
@@ -76,7 +80,7 @@ export interface PageOverlayInfo extends PageTransform {
 /** One page: a canvas, a selectable text layer, search highlights, and clickable links. */
 export const PdfPage: (props: PdfPageProps) => ReactNode = memo(function PdfPage(props) {
   const { document: doc, pageIndex, pageCount, cssScale, rotation, top, width, height } = props;
-  const { geometry, renderOverlay } = props;
+  const { geometry, renderOverlay, label } = props;
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const textHostRef = useRef<HTMLDivElement>(null);
   const annotationHostRef = useRef<HTMLDivElement>(null);
@@ -117,7 +121,7 @@ export const PdfPage: (props: PdfPageProps) => ReactNode = memo(function PdfPage
       className="rpv-page"
       style={style}
       data-page-number={pageIndex + 1}
-      aria-label={`Page ${pageIndex + 1}`}
+      aria-label={label}
       aria-posinset={pageIndex + 1}
       aria-setsize={pageCount}
     >
@@ -194,6 +198,7 @@ function useRenderedPage(
     zoomRenderDelay,
     maxCanvasPixels,
     linkService,
+    unnamedLinkLabel,
   } = props;
   const [rendered, setRendered] = useState<RenderedPage | null>(null);
   const lastScale = useRef<number | null>(null);
@@ -231,7 +236,7 @@ function useRenderedPage(
       // Synchronously, so the stale-rotation transform comes off in the same frame.
       flushSync(() => setRendered({ textLayer: text.layer, rotation }));
       // Measures the text each link covers, so both layers must be in place.
-      if (annotationLayerElement) nameLinks(annotationLayerElement, text.element);
+      if (annotationLayerElement) nameLinks(annotationLayerElement, text.element, unnamedLinkLabel);
     }
 
     async function renderAnnotationLayer(
@@ -336,6 +341,7 @@ function useRenderedPage(
     zoomRenderDelay,
     maxCanvasPixels,
     linkService,
+    unnamedLinkLabel,
     canvasHostRef,
     textHostRef,
     annotationHostRef,

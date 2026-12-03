@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -23,8 +24,17 @@ import type {
   ViewerState,
   ZoomPreset,
 } from "../core/types.ts";
+import { defaultLabels, type PdfViewerHeadlessLabels, type PdfViewerLabels } from "./labels.ts";
 
 const StoreContext = createContext<PdfViewerStore | null>(null);
+
+/** Provider options that components read directly rather than through the store. */
+interface ViewerConfig {
+  labels: Partial<PdfViewerLabels>;
+}
+
+const ConfigContext = createContext<ViewerConfig | null>(null);
+const NO_LABELS: Partial<PdfViewerLabels> = {};
 
 export interface PdfViewerProviderProps {
   /** URL, `URL`, or raw bytes. Changing it (by identity) loads a new document. */
@@ -54,6 +64,14 @@ export interface PdfViewerProviderProps {
   minScale?: number | undefined;
   /** Default 5. */
   maxScale?: number | undefined;
+  /**
+   * Text the viewer sets (accessible names, status messages, counts), to translate it.
+   * Merged over the English defaults (`defaultLabels`, `defaultUiLabels`), so pass only
+   * what you change. Texts with values are functions, so you can order words and
+   * pluralize. Pass a stable object (a module constant or `useMemo`): a new one
+   * re-renders every component that reads it.
+   */
+  labels?: Partial<PdfViewerLabels> | undefined;
   onDocumentLoad?: ((document: PDFDocumentProxy) => void) | undefined;
   onError?: ((error: Error) => void) | undefined;
 }
@@ -102,7 +120,14 @@ export function PdfViewerProvider(props: PdfViewerProviderProps): ReactNode {
     });
   }, [store, onDocumentLoad, onError]);
 
-  return <StoreContext value={store}>{children}</StoreContext>;
+  const { labels = NO_LABELS } = props;
+  const config = useMemo(() => ({ labels }), [labels]);
+
+  return (
+    <StoreContext value={store}>
+      <ConfigContext value={config}>{children}</ConfigContext>
+    </StoreContext>
+  );
 }
 
 /** A ref that always holds the latest `value`, for reading inside effects without re-running them. */
@@ -121,6 +146,17 @@ export function usePdfViewerStore(): PdfViewerStore {
     throw new Error("react-pdfjs-viewer: hooks must be used inside <PdfViewerProvider>");
   }
   return store;
+}
+
+/** The labels passed to the provider, without defaults. The UI merges in its own. */
+export function useLabelOverrides(): Partial<PdfViewerLabels> {
+  return use(ConfigContext)?.labels ?? NO_LABELS;
+}
+
+/** The headless components' text: the provider's `labels` over the English defaults. */
+export function useLabels(): PdfViewerHeadlessLabels {
+  const overrides = useLabelOverrides();
+  return useMemo(() => ({ ...defaultLabels, ...overrides }), [overrides]);
 }
 
 /**

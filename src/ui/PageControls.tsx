@@ -6,6 +6,7 @@ import { usePageNavigation } from "../headless/hooks.ts";
 import { usePageField } from "../headless/use-page-field.ts";
 import { withClassName, type StyleProps } from "./class-names.ts";
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx";
+import { useUiLabels } from "./labels.ts";
 import { ToolbarButton } from "./ToolbarButton.tsx";
 
 /**
@@ -17,11 +18,12 @@ export function PageControls(props: StyleProps): ReactNode {
   const navigation = usePageNavigation();
   const field = usePageField();
   const pageCountId = useId();
+  const labels = useUiLabels();
 
   return (
     <div className={withClassName("rpv-page-controls", props.className)} style={props.style}>
       <ToolbarButton
-        label="Previous page"
+        label={labels.previousPage}
         disabled={!navigation.canGoPrevious}
         onClick={navigation.previousPage}
       >
@@ -31,7 +33,7 @@ export function PageControls(props: StyleProps): ReactNode {
       <input
         {...field.inputProps}
         className="rpv-input rpv-page-input"
-        aria-label="Page number"
+        aria-label={labels.pageNumber}
         // Read out with the field, so screen readers hear "Page number, 12, of 5000".
         aria-describedby={pageCountId}
       />
@@ -40,7 +42,7 @@ export function PageControls(props: StyleProps): ReactNode {
       </span>
 
       <ToolbarButton
-        label="Next page"
+        label={labels.nextPage}
         disabled={!navigation.canGoNext}
         onClick={navigation.nextPage}
       >

@@ -15,7 +15,7 @@ import { computeListLayout, indexesIn, type ListLayout } from "../core/layout.ts
 import type { PdfViewerStore } from "../core/store.ts";
 import type { Rotation } from "../core/types.ts";
 import { devicePixelRatio, releaseCanvas } from "./canvas.ts";
-import { usePdfViewerState, usePdfViewerStore } from "./context.tsx";
+import { useLabels, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
 import { usePageLabels } from "./use-page-labels.ts";
 import { useVirtualList } from "./use-virtual-list.ts";
 
@@ -44,6 +44,7 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
   const currentPage = usePdfViewerState((state) => state.currentPage);
   const rotation = usePdfViewerState((state) => state.rotation);
   const { labelOf } = usePageLabels();
+  const labels = useLabels();
   const containerRef = useRef<HTMLElement>(null);
 
   const layout = useMemo(() => {
@@ -62,7 +63,7 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
       ref={containerRef}
       className={className ? `rpv-thumbnails ${className}` : "rpv-thumbnails"}
       style={style}
-      aria-label="Page thumbnails"
+      aria-label={labels.thumbnails}
     >
       {/* A list with each item's position, like the pages (see PdfPages). */}
       <ol
@@ -73,22 +74,26 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
         style={{ height: layout.totalHeight }}
       >
         {doc &&
-          indexesIn(visibleThumbnails).map((pageIndex) => (
-            <Thumbnail
-              key={pageIndex}
-              store={store}
-              document={doc}
-              pageIndex={pageIndex}
-              pageCount={pageSizes.length}
-              rotation={rotation}
-              label={labelOf(pageIndex + 1)}
-              top={layout.tops[pageIndex]!}
-              width={width}
-              imageHeight={layout.heights[pageIndex]! - LABEL_HEIGHT}
-              isCurrent={pageIndex === currentPage - 1}
-              renderDelay={renderDelay}
-            />
-          ))}
+          indexesIn(visibleThumbnails).map((pageIndex) => {
+            const label = labelOf(pageIndex + 1);
+            return (
+              <Thumbnail
+                key={pageIndex}
+                store={store}
+                document={doc}
+                pageIndex={pageIndex}
+                pageCount={pageSizes.length}
+                rotation={rotation}
+                label={label}
+                accessibleName={labels.thumbnail({ label, pageNumber: pageIndex + 1 })}
+                top={layout.tops[pageIndex]!}
+                width={width}
+                imageHeight={layout.heights[pageIndex]! - LABEL_HEIGHT}
+                isCurrent={pageIndex === currentPage - 1}
+                renderDelay={renderDelay}
+              />
+            );
+          })}
       </ol>
     </nav>
   );
@@ -122,6 +127,7 @@ interface ThumbnailProps {
   rotation: Rotation;
   /** The page's label, or its number. */
   label: string;
+  accessibleName: string;
   top: number;
   width: number;
   imageHeight: number;
@@ -130,7 +136,8 @@ interface ThumbnailProps {
 }
 
 const Thumbnail = memo(function Thumbnail(props: ThumbnailProps) {
-  const { store, pageIndex, pageCount, label, top, width, imageHeight, isCurrent } = props;
+  const { store, pageIndex, pageCount, label, accessibleName, top, width, imageHeight } = props;
+  const { isCurrent } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useThumbnailImage(props, canvasRef);
 
@@ -144,9 +151,7 @@ const Thumbnail = memo(function Thumbnail(props: ThumbnailProps) {
       <button
         type="button"
         className="rpv-thumbnail"
-        aria-label={
-          label === String(pageIndex + 1) ? `Page ${label}` : `Page ${label} (${pageIndex + 1})`
-        }
+        aria-label={accessibleName}
         aria-current={isCurrent ? "page" : undefined}
         data-current={isCurrent ? "" : undefined}
         onClick={() => store.goToPage(pageIndex + 1)}

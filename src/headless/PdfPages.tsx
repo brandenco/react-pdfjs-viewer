@@ -19,7 +19,7 @@ import { PDF_TO_CSS_UNITS } from "../core/pdfjs.ts";
 import type { PdfViewerStore } from "../core/store.ts";
 import type { PageSize } from "../core/types.ts";
 import { wheelZoomFactor } from "../core/zoom.ts";
-import { usePdfViewerState, usePdfViewerStore } from "./context.tsx";
+import { useLabels, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
 import { PdfPage, type PageOverlayInfo } from "./PdfPage.tsx";
 import { useHandPan } from "./use-hand-pan.ts";
 import { useVirtualList } from "./use-virtual-list.ts";
@@ -85,11 +85,12 @@ export function PdfPages(props: PdfPagesProps): ReactNode {
     annotations = true,
     externalLinkTarget = "_blank",
     loadingFallback = <DefaultLoading />,
-    errorFallback = defaultError,
+    errorFallback = (error) => <DefaultError error={error} />,
     renderPageOverlay,
   } = props;
 
   const store = usePdfViewerStore();
+  const labels = useLabels();
   const status = usePdfViewerState((state) => state.status);
   const error = usePdfViewerState((state) => state.error);
   const doc = usePdfViewerState((state) => state.document);
@@ -153,7 +154,7 @@ export function PdfPages(props: PdfPagesProps): ReactNode {
   return (
     <section
       ref={containerRef}
-      aria-label="Document"
+      aria-label={labels.document}
       aria-busy={status === "loading"}
       className={className ? `rpv-pages ${className}` : "rpv-pages"}
       style={style}
@@ -182,6 +183,8 @@ export function PdfPages(props: PdfPagesProps): ReactNode {
               document={doc}
               pageIndex={pageIndex}
               pageCount={pageSizes.length}
+              label={labels.page({ pageNumber: pageIndex + 1 })}
+              unnamedLinkLabel={labels.unnamedLink}
               cssScale={cssScale}
               rotation={rotation}
               top={layout.tops[pageIndex]!}
@@ -202,16 +205,18 @@ export function PdfPages(props: PdfPagesProps): ReactNode {
 }
 
 function DefaultLoading(): ReactNode {
+  const labels = useLabels();
   return (
     // <output> is a polite status region, so screen readers announce the message.
-    <output className="rpv-status">Loading document…</output>
+    <output className="rpv-status">{labels.loading}</output>
   );
 }
 
-function defaultError(error: Error): ReactNode {
+function DefaultError({ error }: { error: Error }): ReactNode {
+  const labels = useLabels();
   return (
     <p className="rpv-status" role="alert">
-      This document couldn’t be opened. {error.message}
+      {labels.loadError({ error })}
     </p>
   );
 }
