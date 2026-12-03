@@ -29,6 +29,7 @@
     "url": "git+https://github.com/brandenco/react-pdfjs-viewer.git"
   },
   "files": [
+    "CHANGELOG.md",
     "dist",
     "src"
   ],
