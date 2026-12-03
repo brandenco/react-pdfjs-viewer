@@ -5,10 +5,11 @@ import { useId, type ReactNode } from "react";
 import type { SidebarView } from "../core/types.ts";
 import { useSidebar } from "../headless/hooks.ts";
 import { withClassName, type StyleProps } from "./class-names.ts";
+import { useUiLabels } from "./labels.ts";
 
-const VIEWS: { view: SidebarView; label: string }[] = [
-  { view: "thumbnails", label: "Pages" },
-  { view: "outline", label: "Outline" },
+const VIEWS: { view: SidebarView; label: "thumbnailsView" | "outlineView" }[] = [
+  { view: "thumbnails", label: "thumbnailsView" },
+  { view: "outline", label: "outlineView" },
 ];
 
 export interface PdfSidebarViewSwitchProps extends StyleProps {
@@ -25,11 +26,12 @@ export function PdfSidebarViewSwitch(props: PdfSidebarViewSwitchProps): ReactNod
   const { views } = props;
   const sidebar = useSidebar();
   const groupName = useId();
+  const labels = useUiLabels();
   const options = views ? VIEWS.filter(({ view }) => views.includes(view)) : VIEWS;
 
   return (
     <fieldset className={withClassName("rpv-sidebar-views", props.className)} style={props.style}>
-      <legend className="rpv-visually-hidden">Sidebar view</legend>
+      <legend className="rpv-visually-hidden">{labels.sidebarView}</legend>
       {options.map(({ view, label }) => (
         <label key={view} className="rpv-sidebar-view">
           <input
@@ -40,7 +42,7 @@ export function PdfSidebarViewSwitch(props: PdfSidebarViewSwitchProps): ReactNod
             checked={sidebar.view === view}
             onChange={() => sidebar.setView(view)}
           />
-          {label}
+          {labels[label]}
         </label>
       ))}
     </fieldset>

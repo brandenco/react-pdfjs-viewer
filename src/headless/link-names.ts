@@ -5,9 +5,13 @@
  *
  * Each unnamed link is named after the text it covers on the page, which is what
  * sighted users read, found from layout so it works at any zoom or rotation. An
- * external link over no text falls back to its URL.
+ * external link over no text falls back to its URL, an internal one to `unnamedLabel`.
  */
-export function nameLinks(annotationLayer: HTMLElement, textLayer: HTMLElement): void {
+export function nameLinks(
+  annotationLayer: HTMLElement,
+  textLayer: HTMLElement,
+  unnamedLabel: string,
+): void {
   const links = [...annotationLayer.querySelectorAll<HTMLAnchorElement>("a[href]")].filter(
     (link) => !hasName(link),
   );
@@ -28,7 +32,7 @@ export function nameLinks(annotationLayer: HTMLElement, textLayer: HTMLElement):
       .map(({ text }) => text);
 
     const isInternal = link.getAttribute("href")?.startsWith("#") ?? true;
-    const name = covered.join(" ") || (isInternal ? "Link" : link.href);
+    const name = covered.join(" ") || (isInternal ? unnamedLabel : link.href);
     link.setAttribute("aria-label", name);
   }
 }

@@ -50,7 +50,7 @@ If you're picking a PDF viewer for React, you're usually choosing between:
 This library sits in between. You get a complete viewer in one component, and every
 part of it is a React component or hook you can replace, restyle, or use on its own.
 The state lives in hooks, so your components can read and drive the viewer directly.
-It stays small too: a viewer with the full UI is 22.4 kB gzipped up front, with pdf.js
+It stays small too: a viewer with the full UI is 24.3 kB gzipped up front, with pdf.js
 loaded on demand (see [Entry points](#entry-points)).
 
 ## Getting started
@@ -76,9 +76,39 @@ The viewer fills its container, so give the container a height.
 
 `src` accepts a URL string, a `URL`, or the file's bytes (`Uint8Array` or `ArrayBuffer`).
 Other props set the starting zoom, page and sidebar state and the download filename,
-pass options through to pdf.js' `getDocument()` (passwords, cMaps, HTTP headers), and add
-`onDocumentLoad` and `onError` callbacks. [`CompleteViewer.tsx`](example/src/examples/CompleteViewer.tsx)
+pass options through to pdf.js' `getDocument()` (passwords, cMaps, HTTP headers), translate
+the viewer's text (`labels`), and add `onDocumentLoad`, `onError` and `onActionError`
+callbacks (see [Errors](#errors)). [`CompleteViewer.tsx`](example/src/examples/CompleteViewer.tsx)
 shows them all.
+
+`initialScale` and `initialPage` are read each time a document loads, so changing them
+along with `src` opens the new document where they say. `initialSidebarOpen`,
+`initialSidebarView` and `initialCursorMode` are read once: after that they're the
+user's choices, and they stay as they are when another document loads.
+
+### Translating the viewer
+
+Every text the viewer sets, such as accessible names, the loading and error messages and
+the search result count, can be replaced with the provider's `labels` prop (also on
+`<PdfViewer>`). Pass only what you change; the rest stays English. Texts that include
+values are functions, so you can order the words and pluralize:
+
+```tsx
+const labels: Partial<PdfViewerLabels> = {
+  document: "Dokument",
+  thumbnail: ({ label, pageNumber }) =>
+    label === String(pageNumber) ? `Seite ${label}` : `Seite ${label} (${pageNumber})`,
+  searchCount: ({ current, total, isSearching }) =>
+    total === 0 ? "Keine Treffer" : `${current ?? "–"} von ${total}${isSearching ? "+" : ""}`,
+};
+
+<PdfViewer src="/file.pdf" labels={labels} />;
+```
+
+Define the object outside your component (or with `useMemo`), since a new one re-renders
+every component that reads it. The `PdfViewerLabels` type lists every key. The English
+defaults are exported as `defaultLabels` (headless components and hooks) and
+`defaultUiLabels` (the UI components).
 
 ### pdf.js worker
 
@@ -137,9 +167,9 @@ they're needed.
 
 | You use                   | JS      |
 | ------------------------- | ------- |
-| The provider and one hook | 5.4 kB  |
-| `PdfPages` and a hook     | 12.7 kB |
-| `<PdfViewer>`             | 22.4 kB |
+| The provider and one hook | 5.6 kB  |
+| `PdfPages` and a hook     | 13.6 kB |
+| `<PdfViewer>`             | 24.3 kB |
 
 ## Composing your own viewer
 
@@ -204,6 +234,12 @@ across renders, so they're safe to pass to `onClick` or list as effect dependenc
 | `useDocumentProperties()` | `{ status, data }`: title, author, subject, dates, producer, `permissions`, `pageLabels`, raw `info` and XMP `metadata`                                                                                                                        |
 | `usePdfDocument()`        | `status`, `error`, `numPages`, and the pdf.js `document`                                                                                                                                                                                       |
 
+A `scale` of 1 is 100%: the page at its real size, 96/72 CSS px per PDF point (a point
+is 1/72 inch, a CSS px 1/96 inch). That's the same as pdf.js' own
+`PDFViewer.currentScale`, and not 1 CSS px per point. To convert PDF points to CSS px,
+multiply by `scale * 96 / 72`; in a [page overlay](#page-overlays-and-custom-cursor-modes),
+`page.scale` is that product already.
+
 The outline, page labels, properties and permissions are read from the document the
 first time something asks for them. That happens once per document, and every
 component shares the result.
@@ -219,10 +255,14 @@ do:
 - `useSearchField()` for a search input: search as you type, Enter / Shift+Enter to
   step through results, Escape to close.
 - `useFindShortcut(ref)` makes Cmd/Ctrl+F open your search instead of the browser's.
+  Only the plain shortcut: Shift and Alt combinations are left to the browser and your
+  app.
 
 `useSearchField` also gives you `spokenCountLabel` ("Result 3 of 12") and `announcement`
 for an `aria-live` region. The announcement is filled in once the search finishes and
-the user has stopped typing for `announceDelay` (500 ms by default).
+the user has stopped typing for `announceDelay` (500 ms by default). Both counts, and
+`usePageField`'s "of 40", come from the provider's `labels` (see
+[Translating the viewer](#translating-the-viewer)).
 
 For a custom outline tree, `useOutlineEntry(outline, item)` gives each entry its expanded
 state, whether it's the current entry (or a collapsed parent of it), and a `select()`
@@ -230,11 +270,22 @@ function.
 
 See [`CustomControls.tsx`](example/src/examples/CustomControls.tsx).
 
+### Errors
+
+A document that fails to load goes to the provider's `onError`, and `<PdfPages>` shows
+its `errorFallback`. Actions the library starts itself can fail too: a search from
+`useSearchField`, an outline entry's `select()`, and the UI's print, download and full
+screen controls. Those go to `onActionError(error, action)`, where `action` is
+`"search"`, `"outline"`, `"print"`, `"download"` or `"fullscreen"`, so you can send them
+to your own logger. Without it, they go to the global `reportError`, like an uncaught
+error.
+
 ### Rendering primitives
 
 `<PdfPages>` is the scrollable, virtualized page list: the canvas, selectable text,
 search highlights and clickable links. `<PdfThumbnails>` is the virtualized thumbnail
-list. Both only style their layout, and both take `className` and `style`.
+list. Both only style their layout (plus the current thumbnail's outline and a focus
+ring), and both take `className` and `style`.
 
 `<PdfPages>` props:
 
@@ -249,6 +300,19 @@ list. Both only style their layout, and both take `className` and `style`.
 | `externalLinkTarget`               | Where external links open. Default `"_blank"`.                                                                               |
 | `loadingFallback`, `errorFallback` | What to show while loading or after an error.                                                                                |
 | `renderPageOverlay`                | Your own layer on each page. See below.                                                                                      |
+
+`<PdfThumbnails>` props:
+
+| Prop                                   | What it does                                                                                                                                      |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`                                | Thumbnail image width, in px, or `"auto"` to fill the list inside its padding and follow it as it resizes (for a resizable sidebar). Default 120. |
+| `gap`                                  | Space between thumbnails, in px. Default 16.                                                                                                      |
+| `overscan`, `renderDelay`              | As for `<PdfPages>`. Defaults 1 and 120.                                                                                                          |
+| `thumbnailClassName`, `thumbnailStyle` | Added to each thumbnail button. Pass a function of `{ isCurrent, pageNumber }` to style by state, e.g. the current page with Tailwind.            |
+
+Rendered thumbnails are cached by width, so with `width="auto"` resizing the list
+re-renders the visible thumbnails once the width stays put for `renderDelay`. Give the
+list some padding, so the current-page outline and the focus ring aren't cut off.
 
 ### Page overlays and custom cursor modes
 
@@ -326,7 +390,10 @@ Import one stylesheet, once, in your app's entry point or a global CSS file:
 | `@brandenco/react-pdfjs-viewer/core.css` | You style everything yourself, either headless or restyling the UI components from scratch. |
 
 `core.css` contains only what the viewer needs to work: page layout for virtualization,
-the selectable text and link layers, search highlights, and the thumbnail list's layout.
+a white page background (so pages that haven't rendered yet aren't see-through),
+the selectable text and link layers, search highlights, and the thumbnail list's layout,
+with an outline on the current page's thumbnail and a focus ring for keyboard users
+(both in `--rpv-accent`, or the text color if it's unset).
 If you import neither file, `<PdfPages>` logs a warning.
 
 ### Overriding the styles
@@ -350,16 +417,18 @@ in `:where()`, so it has zero specificity. That means your styles win:
 Set the `--rpv-*` custom properties on the viewer or any ancestor, including `:root`.
 The defaults use `light-dark()`, so they follow the page's `color-scheme`.
 
-| Token                                                                    | Controls                        |
-| ------------------------------------------------------------------------ | ------------------------------- |
-| `--rpv-background`                                                       | Behind the pages                |
-| `--rpv-surface`, `--rpv-surface-muted`, `--rpv-surface-active`           | Toolbar, sidebar, button states |
-| `--rpv-text`, `--rpv-text-muted`                                         | Text colors                     |
-| `--rpv-border`, `--rpv-accent`, `--rpv-radius`                           | Borders, accent color, rounding |
-| `--rpv-duration`                                                         | Transition length               |
-| `--rpv-page-background`, `--rpv-page-shadow`                             | The pages themselves            |
-| `--rpv-highlight`, `--rpv-highlight-active`, `--rpv-highlight-underline` | Search highlights (`core.css`)  |
-| `--rpv-selection`                                                        | Text selection (`core.css`)     |
+| Token                                                                    | Controls                                            |
+| ------------------------------------------------------------------------ | --------------------------------------------------- |
+| `--rpv-background`                                                       | Behind the pages                                    |
+| `--rpv-surface`, `--rpv-surface-muted`, `--rpv-surface-active`           | Toolbar, sidebar, button states                     |
+| `--rpv-text`, `--rpv-text-muted`                                         | Text colors                                         |
+| `--rpv-border`, `--rpv-accent`, `--rpv-radius`                           | Borders, accent color, rounding                     |
+| `--rpv-accent`                                                           | Current and focused thumbnail (`core.css`)          |
+| `--rpv-duration`                                                         | Transition length                                   |
+| `--rpv-page-background`                                                  | Page color, shown until a page renders (`core.css`) |
+| `--rpv-page-shadow`                                                      | Shadow around the pages                             |
+| `--rpv-highlight`, `--rpv-highlight-active`, `--rpv-highlight-underline` | Search highlights (`core.css`)                      |
+| `--rpv-selection`                                                        | Text selection (`core.css`)                         |
 
 ### `className` and `style`
 

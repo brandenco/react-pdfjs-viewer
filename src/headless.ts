@@ -7,10 +7,25 @@ export {
   PdfViewerProvider,
   usePdfViewerState,
   usePdfViewerStore,
+  type PdfViewerAction,
   type PdfViewerProviderProps,
 } from "./headless/context.tsx";
-export { PdfViewerStore, type PageScroller, type StoreOptions } from "./core/store.ts";
+export {
+  PdfViewerStore,
+  type InitialView,
+  type PageScroller,
+  type StoreOptions,
+} from "./core/store.ts";
 export type { PagePosition, PageTarget, PdfDestination } from "./core/navigation.ts";
+
+// Text the viewer sets, for translating it (the provider's `labels` prop)
+export {
+  defaultLabels,
+  type PdfViewerHeadlessLabels,
+  type PdfViewerLabels,
+  type PdfViewerUiLabels,
+  type SearchCountInfo,
+} from "./headless/labels.ts";
 
 // One hook per viewer feature
 export {
@@ -77,7 +92,11 @@ export {
   type PageTransform,
   type ViewportRect,
 } from "./core/page-geometry.ts";
-export { PdfThumbnails, type PdfThumbnailsProps } from "./headless/PdfThumbnails.tsx";
+export {
+  PdfThumbnails,
+  type PdfThumbnailsProps,
+  type ThumbnailState,
+} from "./headless/PdfThumbnails.tsx";
 
 export type {
   BuiltInCursorMode,

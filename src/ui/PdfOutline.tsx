@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { OutlineItem } from "../core/outline.ts";
 import { useOutline, useOutlineEntry, type Outline } from "../headless/use-outline.ts";
 import { ChevronRightIcon } from "./icons.tsx";
+import { useUiLabels } from "./labels.ts";
 
 export interface PdfOutlineProps {
   className?: string | undefined;
@@ -26,17 +27,22 @@ export interface PdfOutlineProps {
 export function PdfOutline(props: PdfOutlineProps): ReactNode {
   const { className, style, emptyFallback, externalLinkTarget = "_blank" } = props;
   const outline = useOutline();
-  const context: EntryContext = { outline, externalLinkTarget };
+  const labels = useUiLabels();
+  const context: EntryContext = {
+    outline,
+    externalLinkTarget,
+    subsectionsLabel: labels.outlineSubsections,
+  };
 
   return (
     <nav
       className={className ? `rpv-outline ${className}` : "rpv-outline"}
       style={style}
-      aria-label="Outline"
+      aria-label={labels.outline}
       aria-busy={outline.status === "loading"}
     >
       {outline.status === "ready" && outline.items.length === 0 && (
-        <p className="rpv-outline-empty">{emptyFallback ?? "This document has no outline."}</p>
+        <p className="rpv-outline-empty">{emptyFallback ?? labels.outlineEmpty}</p>
       )}
       {outline.items.length > 0 && <OutlineList items={outline.items} context={context} />}
     </nav>
@@ -46,6 +52,7 @@ export function PdfOutline(props: PdfOutlineProps): ReactNode {
 interface EntryContext {
   outline: Outline;
   externalLinkTarget: string;
+  subsectionsLabel: (info: { title: string }) => string;
 }
 
 function OutlineList(props: { items: readonly OutlineItem[]; context: EntryContext }): ReactNode {
@@ -137,7 +144,7 @@ function OutlineEntry(props: { item: OutlineItem; context: EntryContext }): Reac
           <button
             type="button"
             className="rpv-outline-toggle"
-            aria-label={`Subsections of ${item.title}`}
+            aria-label={context.subsectionsLabel({ title: item.title })}
             aria-expanded={isExpanded}
             onClick={toggle}
           >

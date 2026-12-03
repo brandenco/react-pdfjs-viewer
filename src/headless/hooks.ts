@@ -81,14 +81,18 @@ export function usePageNavigation(): PageNavigation {
 }
 
 export interface Zoom {
-  /** 1 = 100%. */
+  /**
+   * 1 = 100%, the page's real size: 96/72 CSS px per PDF point, the same as pdf.js'
+   * `PDFViewer.currentScale`. Not 1 CSS px per point: multiply PDF points by
+   * `scale * 96 / 72` for CSS px.
+   */
   scale: number;
   mode: ZoomMode;
   minScale: number;
   maxScale: number;
   canZoomIn: boolean;
   canZoomOut: boolean;
-  /** Sets a fixed scale. */
+  /** Sets a fixed scale: 1 = 100%, 96/72 CSS px per PDF point (see `scale`). */
   setScale: (scale: number) => void;
   zoomIn: () => void;
   zoomOut: () => void;

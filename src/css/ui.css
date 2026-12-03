@@ -66,8 +66,8 @@
   .rpv-pages {
     background: var(--_rpv-background);
   }
+  /* The background is core.css's. */
   .rpv-page {
-    background: var(--_rpv-page-background);
     box-shadow: var(--_rpv-page-shadow);
   }
   /* Loading and error messages. */

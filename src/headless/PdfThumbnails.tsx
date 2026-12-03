@@ -15,15 +15,40 @@ import { computeListLayout, indexesIn, type ListLayout } from "../core/layout.ts
 import type { PdfViewerStore } from "../core/store.ts";
 import type { Rotation } from "../core/types.ts";
 import { devicePixelRatio, releaseCanvas } from "./canvas.ts";
-import { usePdfViewerState, usePdfViewerStore } from "./context.tsx";
+import { useLabels, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
+import { useContentWidth } from "./use-content-width.ts";
 import { usePageLabels } from "./use-page-labels.ts";
 import { useVirtualList } from "./use-virtual-list.ts";
 
+/** What `thumbnailClassName` and `thumbnailStyle` functions get for each thumbnail. */
+export interface ThumbnailState {
+  /** Whether it's the page being read. */
+  isCurrent: boolean;
+  /** 1-based. */
+  pageNumber: number;
+}
+
 export interface PdfThumbnailsProps {
+  /** Added to the list's own class. */
   className?: string | undefined;
+  /** Inline styles for the list. */
   style?: CSSProperties | undefined;
-  /** Thumbnail image width, in px. Default 120. */
-  width?: number | undefined;
+  /**
+   * Added to each thumbnail button (`.rpv-thumbnail`), alongside ours. Pass a function to
+   * style by state, such as the current page, with class-based styling (StyleX, Tailwind).
+   */
+  thumbnailClassName?: string | ((state: ThumbnailState) => string | undefined) | undefined;
+  /** Inline styles for each thumbnail button. Pass a function to style by state. */
+  thumbnailStyle?:
+    | CSSProperties
+    | ((state: ThumbnailState) => CSSProperties | undefined)
+    | undefined;
+  /**
+   * Thumbnail image width, in px, or `"auto"` to fill the list's width inside its
+   * padding, following it as it resizes. With `"auto"`, give the list some padding so the
+   * current-page outline and focus ring aren't cut off. Default 120.
+   */
+  width?: number | "auto" | undefined;
   /** Space between thumbnails, in px. Default 16. */
   gap?: number | undefined;
   /** How far beyond the viewport to render thumbnails, as a fraction of its height. Default 1. */
@@ -37,21 +62,27 @@ const LABEL_HEIGHT = 20;
 
 /** Scrollable list of page thumbnails. Click one to go to that page; follows the current page. */
 export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
-  const { className, style, width = 120, gap = 16, overscan = 1, renderDelay = 120 } = props;
+  const { className, style, gap = 16, overscan = 1, renderDelay = 120 } = props;
+  const { thumbnailClassName, thumbnailStyle } = props;
   const store = usePdfViewerStore();
   const doc = usePdfViewerState((state) => state.document);
   const pageSizes = usePdfViewerState((state) => state.pageSizes);
   const currentPage = usePdfViewerState((state) => state.currentPage);
   const rotation = usePdfViewerState((state) => state.rotation);
   const { labelOf } = usePageLabels();
+  const labels = useLabels();
   const containerRef = useRef<HTMLElement>(null);
+  const isAutoWidth = props.width === "auto";
+  const measuredWidth = useContentWidth(containerRef, isAutoWidth);
+  const width = props.width === "auto" ? measuredWidth : (props.width ?? 120);
 
   const layout = useMemo(() => {
     function thumbnailHeight(index: number): number {
       const page = pageSizes[index]!;
       return Math.round((width * page.height) / page.width) + LABEL_HEIGHT;
     }
-    return computeListLayout(pageSizes.length, thumbnailHeight, gap);
+    // Nothing to lay out until an "auto" width has been measured.
+    return computeListLayout(width > 0 ? pageSizes.length : 0, thumbnailHeight, gap);
   }, [pageSizes, width, gap]);
 
   const visibleThumbnails = useVirtualList(containerRef, layout, { overscan });
@@ -61,8 +92,10 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
     <nav
       ref={containerRef}
       className={className ? `rpv-thumbnails ${className}` : "rpv-thumbnails"}
-      style={style}
-      aria-label="Page thumbnails"
+      // A scrollbar appearing would narrow an "auto" width, which shortens the list, which
+      // can remove the scrollbar again. Reserving its space keeps the width steady.
+      style={isAutoWidth ? { scrollbarGutter: "stable", ...style } : style}
+      aria-label={labels.thumbnails}
     >
       {/* A list with each item's position, like the pages (see PdfPages). */}
       <ol
@@ -73,22 +106,35 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
         style={{ height: layout.totalHeight }}
       >
         {doc &&
-          indexesIn(visibleThumbnails).map((pageIndex) => (
-            <Thumbnail
-              key={pageIndex}
-              store={store}
-              document={doc}
-              pageIndex={pageIndex}
-              pageCount={pageSizes.length}
-              rotation={rotation}
-              label={labelOf(pageIndex + 1)}
-              top={layout.tops[pageIndex]!}
-              width={width}
-              imageHeight={layout.heights[pageIndex]! - LABEL_HEIGHT}
-              isCurrent={pageIndex === currentPage - 1}
-              renderDelay={renderDelay}
-            />
-          ))}
+          indexesIn(visibleThumbnails).map((pageIndex) => {
+            const label = labelOf(pageIndex + 1);
+            const state = { isCurrent: pageIndex === currentPage - 1, pageNumber: pageIndex + 1 };
+            return (
+              <Thumbnail
+                key={pageIndex}
+                store={store}
+                document={doc}
+                pageIndex={pageIndex}
+                pageCount={pageSizes.length}
+                rotation={rotation}
+                label={label}
+                accessibleName={labels.thumbnail({ label, pageNumber: pageIndex + 1 })}
+                top={layout.tops[pageIndex]!}
+                width={width}
+                imageHeight={layout.heights[pageIndex]! - LABEL_HEIGHT}
+                isCurrent={state.isCurrent}
+                className={
+                  typeof thumbnailClassName === "function"
+                    ? thumbnailClassName(state)
+                    : thumbnailClassName
+                }
+                style={
+                  typeof thumbnailStyle === "function" ? thumbnailStyle(state) : thumbnailStyle
+                }
+                renderDelay={renderDelay}
+              />
+            );
+          })}
       </ol>
     </nav>
   );
@@ -122,15 +168,20 @@ interface ThumbnailProps {
   rotation: Rotation;
   /** The page's label, or its number. */
   label: string;
+  accessibleName: string;
   top: number;
   width: number;
   imageHeight: number;
   isCurrent: boolean;
+  /** The app's class and inline styles for the button. */
+  className: string | undefined;
+  style: CSSProperties | undefined;
   renderDelay: number;
 }
 
 const Thumbnail = memo(function Thumbnail(props: ThumbnailProps) {
-  const { store, pageIndex, pageCount, label, top, width, imageHeight, isCurrent } = props;
+  const { store, pageIndex, pageCount, label, accessibleName, top, width, imageHeight } = props;
+  const { isCurrent, className, style } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useThumbnailImage(props, canvasRef);
 
@@ -143,10 +194,9 @@ const Thumbnail = memo(function Thumbnail(props: ThumbnailProps) {
     >
       <button
         type="button"
-        className="rpv-thumbnail"
-        aria-label={
-          label === String(pageIndex + 1) ? `Page ${label}` : `Page ${label} (${pageIndex + 1})`
-        }
+        className={className ? `rpv-thumbnail ${className}` : "rpv-thumbnail"}
+        style={style}
+        aria-label={accessibleName}
         aria-current={isCurrent ? "page" : undefined}
         data-current={isCurrent ? "" : undefined}
         onClick={() => store.goToPage(pageIndex + 1)}

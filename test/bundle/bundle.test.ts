@@ -160,8 +160,8 @@ describe("consumer bundles", { timeout: 30_000 }, () => {
   // so it isn't counted. Raise a budget deliberately, along with the feature that needs it.
   test.each([
     ["hooks only", HOOKS_APP, 6_000],
-    ["headless pages", HEADLESS_APP("@brandenco/react-pdfjs-viewer/headless"), 13_500],
-    ["complete viewer", VIEWER_APP, 23_500],
+    ["headless pages", HEADLESS_APP("@brandenco/react-pdfjs-viewer/headless"), 14_000],
+    ["complete viewer", VIEWER_APP, 24_500],
   ])("size budget: %s", async (name, source, budget) => {
     const { gzip } = await bundle(source, { minify: true });
     console.info(`${name}: ${(gzip / 1000).toFixed(1)} kB gzipped`);
@@ -262,6 +262,25 @@ describe("published CSS", () => {
     expect(ui.indexOf("@layer rpv.core")).toBeLessThan(ui.indexOf("@layer rpv.ui"));
     expect(ui).toContain(".rpv-text-layer");
     expect(ui).not.toContain("@import");
+  });
+
+  test("core.css alone gives pages a background", () => {
+    const core = readDist("core.css");
+    const page = core.slice(core.indexOf(":where(.rpv-page) {"));
+    expect(page.slice(0, page.indexOf("}"))).toContain(
+      "background: var(--rpv-page-background, #fff)",
+    );
+  });
+
+  test("core.css alone marks the current thumbnail and shows keyboard focus", () => {
+    const core = readDist("core.css");
+    const thumbnailImage = core.slice(core.indexOf(":where(.rpv-thumbnail-image)"));
+    expect(thumbnailImage).toMatch(
+      /:where\(\[data-current\] > &\) \{\s*outline: 2px solid var\(--rpv-accent, currentColor\)/,
+    );
+    expect(thumbnailImage).toMatch(
+      /:where\(:focus-visible > &\) \{\s*outline: 2px dashed var\(--rpv-accent, currentColor\)/,
+    );
   });
 
   test("every selector has zero specificity", () => {

@@ -2,6 +2,7 @@
 
 import { useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from "react";
 
+import { useLabels } from "./context.tsx";
 import { usePageNavigation } from "./hooks.ts";
 import { isImeConfirmation } from "./keyboard.ts";
 import { usePageLabels } from "./use-page-labels.ts";
@@ -26,7 +27,10 @@ export interface PageField {
   numPages: number;
   /** Whether the field shows page labels ("iv") rather than numbers. */
   hasLabels: boolean;
-  /** "of 40", or "(3 of 40)" alongside labels: the text to show next to the field. */
+  /**
+   * "of 40", or "(3 of 40)" alongside labels: the text to show next to the field. Set
+   * with the provider's `labels.pageCount`.
+   */
   countLabel: string;
 }
 
@@ -39,6 +43,7 @@ export interface PageField {
 export function usePageField(): PageField {
   const { currentPage, numPages, goToPage } = usePageNavigation();
   const { labels, labelOf, pageNumberOf } = usePageLabels();
+  const text = useLabels();
   // What the user is typing; `null` shows the current page instead.
   const [typed, setTyped] = useState<string | null>(null);
 
@@ -67,6 +72,10 @@ export function usePageField(): PageField {
     currentPage,
     numPages,
     hasLabels: labels !== null,
-    countLabel: labels ? `(${currentPage} of ${numPages})` : `of ${numPages}`,
+    countLabel: text.pageCount({
+      pageNumber: currentPage,
+      pageCount: numPages,
+      hasLabels: labels !== null,
+    }),
   };
 }

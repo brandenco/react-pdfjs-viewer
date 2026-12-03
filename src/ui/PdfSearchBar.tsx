@@ -6,6 +6,7 @@ import { usePdfViewerState } from "../headless/context.tsx";
 import { useSearchField } from "../headless/use-search-field.ts";
 import { withClassName, type StyleProps } from "./class-names.ts";
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from "./icons.tsx";
+import { useUiLabels } from "./labels.ts";
 import { useShell } from "./PdfViewerShell.tsx";
 import { ToolbarButton } from "./ToolbarButton.tsx";
 
@@ -45,6 +46,7 @@ function SearchBar({
   const barRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const countId = useId();
+  const labels = useUiLabels();
 
   useFocusWhileOpen(barRef, inputRef);
 
@@ -61,9 +63,9 @@ function SearchBar({
         {...field.inputProps}
         ref={inputRef}
         className="rpv-input"
-        aria-label="Find in document"
+        aria-label={labels.findInDocument}
         aria-describedby={countId}
-        placeholder="Find in document"
+        placeholder={labels.findInDocument}
       />
 
       <span id={countId} className="rpv-search-count">
@@ -76,13 +78,13 @@ function SearchBar({
         {field.announcement}
       </span>
 
-      <ToolbarButton label="Previous match" disabled={!hasMatches} onClick={search.previous}>
+      <ToolbarButton label={labels.previousMatch} disabled={!hasMatches} onClick={search.previous}>
         <ChevronUpIcon />
       </ToolbarButton>
-      <ToolbarButton label="Next match" disabled={!hasMatches} onClick={search.next}>
+      <ToolbarButton label={labels.nextMatch} disabled={!hasMatches} onClick={search.next}>
         <ChevronDownIcon />
       </ToolbarButton>
-      <ToolbarButton label="Close search" onClick={onClose}>
+      <ToolbarButton label={labels.closeSearch} onClick={onClose}>
         <CloseIcon />
       </ToolbarButton>
     </search>

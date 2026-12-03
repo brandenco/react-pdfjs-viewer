@@ -88,7 +88,10 @@ export interface ViewerState {
   readonly pageGeometries: readonly PageGeometry[];
   /** 1-based page currently in view. */
   readonly currentPage: number;
-  /** 1 = 100% (real-world size). */
+  /**
+   * The zoom. 1 = 100%, the page's real size: 96/72 CSS px per PDF point, the same as
+   * pdf.js' `PDFViewer.currentScale`. Not 1 CSS px per point.
+   */
   readonly scale: number;
   readonly zoomMode: ZoomMode;
   /** Extra clockwise rotation the user applied to every page. */

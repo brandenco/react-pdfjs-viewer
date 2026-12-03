@@ -10,3 +10,19 @@ export function isImeConfirmation(event: KeyboardEvent): boolean {
   // oxlint-disable-next-line typescript/no-deprecated
   return event.nativeEvent.isComposing || event.keyCode === 229;
 }
+
+/** The modifier keys and key of a keyboard event, DOM or React. */
+type KeyPress = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">;
+
+/**
+ * Whether this is plain Cmd+F or Ctrl+F. Other combinations are left alone: browsers and
+ * apps use Cmd/Ctrl+Shift+F, Alt combinations and Ctrl+Cmd+F (full screen on macOS).
+ */
+export function isFindShortcut(event: KeyPress): boolean {
+  return (
+    event.metaKey !== event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === "f"
+  );
+}

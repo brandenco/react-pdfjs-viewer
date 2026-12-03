@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { usePdfViewerState } from "../headless/context.tsx";
+import { useActionErrorReporter, usePdfViewerState } from "../headless/context.tsx";
 import { useCursorMode, useDownload, useRotation } from "../headless/hooks.ts";
 import { useFullscreen } from "../headless/use-fullscreen.ts";
 import { usePrint } from "../headless/use-print.ts";
@@ -23,6 +23,7 @@ import {
   PrintIcon,
   RotateClockwiseIcon,
 } from "./icons.tsx";
+import { useUiLabels } from "./labels.ts";
 import { useShell } from "./PdfViewerShell.tsx";
 import { useMenuButton, usePopoverSupport } from "./use-menu-button.ts";
 
@@ -58,6 +59,8 @@ function Menu(props: StyleProps): ReactNode {
   const { download, canDownload, isDownloading } = useDownload();
   const shell = useShell();
   const fullscreen = useFullscreen(shell?.rootRef ?? NO_TARGET);
+  const labels = useUiLabels();
+  const reportActionError = useActionErrorReporter();
 
   // Ties the menu to its trigger for CSS anchor positioning.
   const anchor: CSSProperties & Record<`--${string}`, string> = {
@@ -91,7 +94,7 @@ function Menu(props: StyleProps): ReactNode {
         id={`${id}-trigger`}
         type="button"
         className="rpv-button"
-        aria-label="More actions"
+        aria-label={labels.moreActions}
         style={anchor}
       >
         <MoreIcon />
@@ -125,31 +128,33 @@ function Menu(props: StyleProps): ReactNode {
             <span className="rpv-menu-icon" aria-hidden="true">
               <HandIcon />
             </span>
-            Hand tool
+            {labels.handTool}
           </button>
-          {item("Rotate clockwise", <RotateClockwiseIcon />, rotateClockwise, !hasDocument)}
+          {item(labels.rotateClockwise, <RotateClockwiseIcon />, rotateClockwise, !hasDocument)}
           {fullscreen.isSupported &&
             shell &&
             item(
-              fullscreen.isFullscreen ? "Exit full screen" : "Full screen",
+              fullscreen.isFullscreen ? labels.exitFullscreen : labels.fullscreen,
               fullscreen.isFullscreen ? <ExitFullscreenIcon /> : <EnterFullscreenIcon />,
               () => {
-                fullscreen.toggle().catch(reportError);
+                fullscreen
+                  .toggle()
+                  .catch((error: unknown) => reportActionError(error, "fullscreen"));
               },
             )}
           {item(
-            "Print",
+            labels.print,
             <PrintIcon />,
             () => {
-              print().catch(reportError);
+              print().catch((error: unknown) => reportActionError(error, "print"));
             },
             !canPrint || isPrinting,
           )}
           {item(
-            "Download",
+            labels.download,
             <DownloadIcon />,
             () => {
-              download().catch(reportError);
+              download().catch((error: unknown) => reportActionError(error, "download"));
             },
             !canDownload || isDownloading,
           )}

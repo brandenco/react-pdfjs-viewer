@@ -51,6 +51,51 @@ describe("PdfViewerStore", () => {
     close();
   });
 
+  test("load() can set where each document opens; cursor mode and sidebar stay", async () => {
+    const store = new PdfViewerStore({ initialScale: 1.5, initialPage: 2 });
+    const scroller = recordingScroller();
+    store.attachScroller(scroller);
+    let close = await load(store, makePdf({ pageCount: 5 }));
+    expect(store.getState()).toMatchObject({ scale: 1.5, zoomMode: "custom", currentPage: 2 });
+
+    store.setScale(3);
+    store.goToPage(5);
+    store.setCursorMode("hand");
+    store.setSidebarOpen(true);
+    close();
+
+    scroller.calls.length = 0;
+    const view = { initialScale: 0.75, initialPage: 3 };
+    const scales: number[] = [];
+    const ready = new Promise<void>((resolve) => {
+      const unsubscribe = store.subscribe(() => {
+        const { scale } = store.getState();
+        if (scales.at(-1) !== scale) scales.push(scale);
+        if (store.getState().status !== "ready") return;
+        unsubscribe();
+        resolve();
+      });
+    });
+    close = store.load(makePdf({ pageCount: 5 }), {}, undefined, view);
+    await ready;
+    // Applied once, as the document opens: no other scale or page in between.
+    expect(store.getState()).toMatchObject({
+      scale: 0.75,
+      zoomMode: "custom",
+      currentPage: 3,
+      cursorMode: "hand",
+      isSidebarOpen: true,
+    });
+    expect(scales).toEqual([0.75]);
+    expect(scroller.calls).toEqual([[2, {}]]);
+    close();
+
+    // Without a view, the next document opens like the last one.
+    close = await load(store, makePdf({ pageCount: 5 }));
+    expect(store.getState()).toMatchObject({ scale: 0.75, currentPage: 3 });
+    close();
+  });
+
   test("navigation before a scroller attaches is applied when it does", async () => {
     const store = new PdfViewerStore({ initialPage: 3 });
     const close = await load(store, makePdf({ pageCount: 5 }));
