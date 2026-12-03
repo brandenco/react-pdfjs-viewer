@@ -77,7 +77,8 @@ The viewer fills its container, so give the container a height.
 `src` accepts a URL string, a `URL`, or the file's bytes (`Uint8Array` or `ArrayBuffer`).
 Other props set the starting zoom, page and sidebar state and the download filename,
 pass options through to pdf.js' `getDocument()` (passwords, cMaps, HTTP headers), translate
-the viewer's text (`labels`), and add `onDocumentLoad` and `onError` callbacks. [`CompleteViewer.tsx`](example/src/examples/CompleteViewer.tsx)
+the viewer's text (`labels`), and add `onDocumentLoad`, `onError` and `onActionError`
+callbacks (see [Errors](#errors)). [`CompleteViewer.tsx`](example/src/examples/CompleteViewer.tsx)
 shows them all.
 
 `initialScale` and `initialPage` are read each time a document loads, so changing them
@@ -260,6 +261,16 @@ state, whether it's the current entry (or a collapsed parent of it), and a `sele
 function.
 
 See [`CustomControls.tsx`](example/src/examples/CustomControls.tsx).
+
+### Errors
+
+A document that fails to load goes to the provider's `onError`, and `<PdfPages>` shows
+its `errorFallback`. Actions the library starts itself can fail too: a search from
+`useSearchField`, an outline entry's `select()`, and the UI's print, download and full
+screen controls. Those go to `onActionError(error, action)`, where `action` is
+`"search"`, `"outline"`, `"print"`, `"download"` or `"fullscreen"`, so you can send them
+to your own logger. Without it, they go to the global `reportError`, like an uncaught
+error.
 
 ### Rendering primitives
 

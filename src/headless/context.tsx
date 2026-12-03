@@ -28,9 +28,15 @@ import { defaultLabels, type PdfViewerHeadlessLabels, type PdfViewerLabels } fro
 
 const StoreContext = createContext<PdfViewerStore | null>(null);
 
+/** An action the library starts from its own controls and hooks, which can fail. */
+export type PdfViewerAction = "search" | "outline" | "print" | "download" | "fullscreen";
+
+type ActionErrorReporter = (error: unknown, action: PdfViewerAction) => void;
+
 /** Provider options that components read directly rather than through the store. */
 interface ViewerConfig {
   labels: Partial<PdfViewerLabels>;
+  reportActionError: ActionErrorReporter;
 }
 
 const ConfigContext = createContext<ViewerConfig | null>(null);
@@ -83,7 +89,15 @@ export interface PdfViewerProviderProps {
    */
   labels?: Partial<PdfViewerLabels> | undefined;
   onDocumentLoad?: ((document: PDFDocumentProxy) => void) | undefined;
+  /** Called when a document fails to load. */
   onError?: ((error: Error) => void) | undefined;
+  /**
+   * Called when an action the library starts itself fails: a search from
+   * `useSearchField`, an outline entry's `select()`, or the UI's print, download and full
+   * screen controls. Without it, the error goes to the global `reportError`, like an
+   * uncaught one. Document load failures go to `onError` instead.
+   */
+  onActionError?: ((error: Error, action: PdfViewerAction) => void) | undefined;
 }
 
 export function PdfViewerProvider(props: PdfViewerProviderProps): ReactNode {
@@ -126,9 +140,7 @@ export function PdfViewerProvider(props: PdfViewerProviderProps): ReactNode {
     });
   }, [store, onDocumentLoad, onError]);
 
-  const { labels = NO_LABELS } = props;
-  const config = useMemo(() => ({ labels }), [labels]);
-
+  const config = useViewerConfig(props.labels, props.onActionError);
   return (
     <StoreContext value={store}>
       <ConfigContext value={config}>{children}</ConfigContext>
@@ -153,6 +165,23 @@ function useDocumentLoading(store: PdfViewerStore, props: PdfViewerProviderProps
   }, [store, src, workerSrc, documentOptions, initialView]);
 }
 
+/** What the provider shares besides the store. Changes only when `labels` does. */
+function useViewerConfig(
+  labels: Partial<PdfViewerLabels> = NO_LABELS,
+  onActionError: PdfViewerProviderProps["onActionError"],
+): ViewerConfig {
+  const latestOnActionError = useLatest(onActionError);
+  const reportActionError = useCallback<ActionErrorReporter>(
+    (error, action) => {
+      const handler = latestOnActionError.current;
+      if (handler) handler(error instanceof Error ? error : new Error(String(error)), action);
+      else reportError(error);
+    },
+    [latestOnActionError],
+  );
+  return useMemo(() => ({ labels, reportActionError }), [labels, reportActionError]);
+}
+
 /** A ref that always holds the latest `value`, for reading inside effects without re-running them. */
 function useLatest<T>(value: T): RefObject<T> {
   const ref = useRef(value);
@@ -169,6 +198,14 @@ export function usePdfViewerStore(): PdfViewerStore {
     throw new Error("react-pdfjs-viewer: hooks must be used inside <PdfViewerProvider>");
   }
   return store;
+}
+
+/**
+ * Reports a failed action to the provider's `onActionError`, or else `reportError`.
+ * Stable across renders.
+ */
+export function useActionErrorReporter(): ActionErrorReporter {
+  return use(ConfigContext)?.reportActionError ?? reportError;
 }
 
 /** The labels passed to the provider, without defaults. The UI merges in its own. */

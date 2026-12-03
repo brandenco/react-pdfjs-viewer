@@ -8,7 +8,7 @@ import {
   outlineEntryAt,
   type OutlineItem,
 } from "../core/outline.ts";
-import { usePdfViewerState, usePdfViewerStore } from "./context.tsx";
+import { useActionErrorReporter, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
 import { useDocumentData, type DocumentDataStatus } from "./use-document-data.ts";
 
 export interface Outline {
@@ -77,6 +77,7 @@ export function useOutlineEntry(outline: Outline, item: OutlineItem): OutlineEnt
   const hasChildren = item.items.length > 0;
   // pdf.js reports a positive `count` for entries the document wants open.
   const [isExpanded, setExpanded] = useState((item.count ?? 0) > 0);
+  const reportActionError = useActionErrorReporter();
   return {
     hasChildren,
     isExpanded,
@@ -86,7 +87,7 @@ export function useOutlineEntry(outline: Outline, item: OutlineItem): OutlineEnt
     containsCurrent: hasChildren && !isExpanded && outline.currentPath.includes(item),
     canNavigate: item.dest !== null,
     select: () => {
-      outline.goToItem(item).catch(reportError);
+      outline.goToItem(item).catch((error: unknown) => reportActionError(error, "outline"));
     },
   };
 }

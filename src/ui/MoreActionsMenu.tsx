@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { usePdfViewerState } from "../headless/context.tsx";
+import { useActionErrorReporter, usePdfViewerState } from "../headless/context.tsx";
 import { useCursorMode, useDownload, useRotation } from "../headless/hooks.ts";
 import { useFullscreen } from "../headless/use-fullscreen.ts";
 import { usePrint } from "../headless/use-print.ts";
@@ -60,6 +60,7 @@ function Menu(props: StyleProps): ReactNode {
   const shell = useShell();
   const fullscreen = useFullscreen(shell?.rootRef ?? NO_TARGET);
   const labels = useUiLabels();
+  const reportActionError = useActionErrorReporter();
 
   // Ties the menu to its trigger for CSS anchor positioning.
   const anchor: CSSProperties & Record<`--${string}`, string> = {
@@ -136,14 +137,16 @@ function Menu(props: StyleProps): ReactNode {
               fullscreen.isFullscreen ? labels.exitFullscreen : labels.fullscreen,
               fullscreen.isFullscreen ? <ExitFullscreenIcon /> : <EnterFullscreenIcon />,
               () => {
-                fullscreen.toggle().catch(reportError);
+                fullscreen
+                  .toggle()
+                  .catch((error: unknown) => reportActionError(error, "fullscreen"));
               },
             )}
           {item(
             labels.print,
             <PrintIcon />,
             () => {
-              print().catch(reportError);
+              print().catch((error: unknown) => reportActionError(error, "print"));
             },
             !canPrint || isPrinting,
           )}
@@ -151,7 +154,7 @@ function Menu(props: StyleProps): ReactNode {
             labels.download,
             <DownloadIcon />,
             () => {
-              download().catch(reportError);
+              download().catch((error: unknown) => reportActionError(error, "download"));
             },
             !canDownload || isDownloading,
           )}

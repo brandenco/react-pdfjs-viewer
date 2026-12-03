@@ -2,7 +2,7 @@
 
 import type { ReactNode, RefObject } from "react";
 
-import { usePdfViewerState } from "../headless/context.tsx";
+import { useActionErrorReporter, usePdfViewerState } from "../headless/context.tsx";
 import { useDownload, useRotation, useSearch, useSidebar } from "../headless/hooks.ts";
 import { useFullscreen } from "../headless/use-fullscreen.ts";
 import { usePrint } from "../headless/use-print.ts";
@@ -24,8 +24,8 @@ import { ToolbarButton } from "./ToolbarButton.tsx";
 // of them. Each one only uses public hooks. Inside a <PdfViewerShell> they're linked to
 // the sidebar and search bar with aria-controls.
 
-// `reportError` surfaces a failed action like any uncaught error, without leaving an
-// unhandled promise rejection behind.
+// A failed action goes to the provider's `onActionError`, or else `reportError`, which
+// surfaces it like any uncaught error, without leaving an unhandled promise rejection.
 
 export interface SidebarToggleButtonProps extends StyleProps {
   /** `id` of the sidebar. Default: set by `<PdfViewerShell>`. */
@@ -109,6 +109,7 @@ export function RotateButton(props: StyleProps): ReactNode {
 export function PrintButton(props: StyleProps): ReactNode {
   const { print, canPrint, isPrinting, progress } = usePrint();
   const labels = useUiLabels();
+  const reportActionError = useActionErrorReporter();
   return (
     <ToolbarButton
       className={props.className}
@@ -117,7 +118,7 @@ export function PrintButton(props: StyleProps): ReactNode {
       disabled={!canPrint || isPrinting}
       aria-busy={isPrinting}
       onClick={() => {
-        print().catch(reportError);
+        print().catch((error: unknown) => reportActionError(error, "print"));
       }}
     >
       <PrintIcon />
@@ -135,6 +136,7 @@ export function FullscreenButton(props: FullscreenButtonProps): ReactNode {
   const shell = useShell();
   const fullscreen = useFullscreen(props.target ?? shell?.rootRef ?? NO_TARGET);
   const labels = useUiLabels();
+  const reportActionError = useActionErrorReporter();
   if (!fullscreen.isSupported || (!props.target && !shell)) return null;
   return (
     <ToolbarButton
@@ -143,7 +145,7 @@ export function FullscreenButton(props: FullscreenButtonProps): ReactNode {
       label={labels.fullscreen}
       aria-pressed={fullscreen.isFullscreen}
       onClick={() => {
-        fullscreen.toggle().catch(reportError);
+        fullscreen.toggle().catch((error: unknown) => reportActionError(error, "fullscreen"));
       }}
     >
       {fullscreen.isFullscreen ? <ExitFullscreenIcon /> : <EnterFullscreenIcon />}
@@ -157,6 +159,7 @@ const NO_TARGET: RefObject<Element | null> = { current: null };
 export function DownloadButton(props: StyleProps): ReactNode {
   const { download, canDownload, isDownloading } = useDownload();
   const labels = useUiLabels();
+  const reportActionError = useActionErrorReporter();
   return (
     <ToolbarButton
       className={props.className}
@@ -164,7 +167,7 @@ export function DownloadButton(props: StyleProps): ReactNode {
       label={labels.download}
       disabled={!canDownload || isDownloading}
       onClick={() => {
-        download().catch(reportError);
+        download().catch((error: unknown) => reportActionError(error, "download"));
       }}
     >
       <DownloadIcon />

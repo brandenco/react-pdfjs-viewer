@@ -2,7 +2,12 @@
 
 import { useEffect, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
-import { useLabels, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
+import {
+  useActionErrorReporter,
+  useLabels,
+  usePdfViewerState,
+  usePdfViewerStore,
+} from "./context.tsx";
 import { useSearch, type Search } from "./hooks.ts";
 import { isImeConfirmation } from "./keyboard.ts";
 import type { SearchCountInfo } from "./labels.ts";
@@ -65,6 +70,7 @@ export function useSearchField(options: SearchFieldOptions = {}): SearchField {
   const labels = useLabels();
 
   const store = usePdfViewerStore();
+  const reportActionError = useActionErrorReporter();
   // A new document (or the first one, if the user typed while it loaded) is searched
   // for what's in the field: loading a document clears the store's search.
   const doc = usePdfViewerState((state) => state.document);
@@ -75,12 +81,14 @@ export function useSearchField(options: SearchFieldOptions = {}): SearchField {
       // results and active match.
       if (current.query === query && current.status !== "idle") return;
       // Keep options the app set (case sensitivity, …) rather than resetting them.
-      store.search(query, current.options).catch(reportError);
+      store
+        .search(query, current.options)
+        .catch((error: unknown) => reportActionError(error, "search"));
     }, debounce);
     return () => clearTimeout(timer);
     // `doc` isn't read here; a new document is what makes the search stale.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [query, debounce, store, doc]);
+  }, [query, debounce, store, doc, reportActionError]);
 
   useEffect(() => {
     if (!isTyping) return;

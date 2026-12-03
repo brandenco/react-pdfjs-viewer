@@ -7,6 +7,7 @@ export {
   PdfViewerProvider,
   usePdfViewerState,
   usePdfViewerStore,
+  type PdfViewerAction,
   type PdfViewerProviderProps,
 } from "./headless/context.tsx";
 export {
