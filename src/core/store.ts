@@ -37,7 +37,10 @@ import type {
 import { clamp, fitScale, nextZoomStep, previousZoomStep } from "./zoom.ts";
 
 export interface StoreOptions {
-  /** A scale (1 = 100%) or a fit preset. Default `"page-fit"`. */
+  /**
+   * A scale (1 = 100%, 96/72 CSS px per PDF point, as pdf.js' `PDFViewer.currentScale`)
+   * or a fit preset. Default `"page-fit"`.
+   */
   initialScale?: number | ZoomPreset | undefined;
   /** 1-based page to open each document at. Default 1. */
   initialPage?: number | undefined;
@@ -366,7 +369,10 @@ export class PdfViewerStore {
   // Zoom
   // ---------------------------------------------------------------------------
 
-  /** Sets a fixed scale (1 = 100%). */
+  /**
+   * Sets a fixed scale. 1 = 100%, the page's real size: 96/72 CSS px per PDF point, the
+   * same as pdf.js' `PDFViewer.currentScale`.
+   */
   setScale(scale: number): void {
     this.#setScale(scale, "custom");
   }

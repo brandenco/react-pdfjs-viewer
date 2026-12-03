@@ -234,6 +234,12 @@ across renders, so they're safe to pass to `onClick` or list as effect dependenc
 | `useDocumentProperties()` | `{ status, data }`: title, author, subject, dates, producer, `permissions`, `pageLabels`, raw `info` and XMP `metadata`                                                                                                                        |
 | `usePdfDocument()`        | `status`, `error`, `numPages`, and the pdf.js `document`                                                                                                                                                                                       |
 
+A `scale` of 1 is 100%: the page at its real size, 96/72 CSS px per PDF point (a point
+is 1/72 inch, a CSS px 1/96 inch). That's the same as pdf.js' own
+`PDFViewer.currentScale`, and not 1 CSS px per point. To convert PDF points to CSS px,
+multiply by `scale * 96 / 72`; in a [page overlay](#page-overlays-and-custom-cursor-modes),
+`page.scale` is that product already.
+
 The outline, page labels, properties and permissions are read from the document the
 first time something asks for them. That happens once per document, and every
 component shares the result.

@@ -57,8 +57,9 @@ export interface PdfViewerProviderProps {
   /** Default filename for downloads. Falls back to the URL's filename, then `document.pdf`. */
   filename?: string | undefined;
   /**
-   * A scale (1 = 100%) or a fit preset each document opens at. Read each time a document
-   * loads, so a new value applies from the next `src`. Default `"page-fit"`.
+   * A scale (1 = 100%, 96/72 CSS px per PDF point, as pdf.js' `PDFViewer.currentScale`)
+   * or a fit preset each document opens at. Read each time a document loads, so a new
+   * value applies from the next `src`. Default `"page-fit"`.
    */
   initialScale?: number | ZoomPreset | undefined;
   /**
