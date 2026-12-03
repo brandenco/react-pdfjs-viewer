@@ -9,7 +9,12 @@ export {
   usePdfViewerStore,
   type PdfViewerProviderProps,
 } from "./headless/context.tsx";
-export { PdfViewerStore, type PageScroller, type StoreOptions } from "./core/store.ts";
+export {
+  PdfViewerStore,
+  type InitialView,
+  type PageScroller,
+  type StoreOptions,
+} from "./core/store.ts";
 export type { PagePosition, PageTarget, PdfDestination } from "./core/navigation.ts";
 
 // Text the viewer sets, for translating it (the provider's `labels` prop)

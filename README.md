@@ -80,6 +80,11 @@ pass options through to pdf.js' `getDocument()` (passwords, cMaps, HTTP headers)
 the viewer's text (`labels`), and add `onDocumentLoad` and `onError` callbacks. [`CompleteViewer.tsx`](example/src/examples/CompleteViewer.tsx)
 shows them all.
 
+`initialScale` and `initialPage` are read each time a document loads, so changing them
+along with `src` opens the new document where they say. `initialSidebarOpen`,
+`initialSidebarView` and `initialCursorMode` are read once: after that they're the
+user's choices, and they stay as they are when another document loads.
+
 ### Translating the viewer
 
 Every text the viewer sets, such as accessible names, the loading and error messages and

@@ -55,6 +55,9 @@ export interface StoreOptions {
   thumbnailCacheSize?: number | undefined;
 }
 
+/** Where a document opens: what `load()` can set for each document. */
+export type InitialView = Pick<StoreOptions, "initialScale" | "initialPage">;
+
 /** One call to `load()`: lets its cleanup cancel exactly that load. */
 interface LoadAttempt {
   readonly controller: AbortController;
@@ -116,12 +119,12 @@ export class PdfViewerStore {
 
   #state: ViewerState;
   readonly #listeners = new Set<() => void>();
-  readonly #initialZoom: { scale: number; zoomMode: ZoomMode };
+  #initialZoom: { scale: number; zoomMode: ZoomMode };
 
   #scroller: PageScroller | null = null;
   /** Where to scroll once a scroller attaches (navigation before `<PdfPages>` mounted). */
   #pendingTarget: PageTarget | null = null;
-  readonly #initialPage: number;
+  #initialPage: number;
   #pageTextCache = new Map<number, Promise<PageText>>();
   #currentLoad: LoadAttempt | null = null;
   #searchController: AbortController | null = null;
@@ -135,12 +138,7 @@ export class PdfViewerStore {
     this.maxScale = options.maxScale ?? 5;
     this.thumbnails = new ThumbnailCache(options.thumbnailCacheSize ?? 200);
     this.#initialPage = options.initialPage ?? 1;
-
-    const initialScale = options.initialScale ?? "page-fit";
-    this.#initialZoom =
-      typeof initialScale === "number"
-        ? { scale: initialScale, zoomMode: "custom" }
-        : { scale: 1, zoomMode: initialScale };
+    this.#initialZoom = initialZoomOf(options.initialScale);
 
     this.#state = {
       status: "idle",
@@ -187,12 +185,23 @@ export class PdfViewerStore {
   // Loading
   // ---------------------------------------------------------------------------
 
-  /** Loads a document. Returns a function that cancels the load / closes the document. */
+  /**
+   * Loads a document. Returns a function that cancels the load / closes the document.
+   *
+   * `view` sets where this and later documents open, replacing the constructor's
+   * `initialScale` and `initialPage` (an omitted one goes back to its default). Without
+   * it, they open as the previous one did.
+   */
   load(
     source: PdfSource,
     options: Omit<DocumentInitParameters, "url" | "data"> = {},
     workerSrc?: string,
+    view?: InitialView,
   ): () => void {
+    if (view) {
+      this.#initialPage = view.initialPage ?? 1;
+      this.#initialZoom = initialZoomOf(view.initialScale);
+    }
     this.#reset();
     this.#sourceFilename = filenameFromSource(source);
 
@@ -649,6 +658,15 @@ function sizesOf(geometries: readonly PageGeometry[], rotation: Rotation): reado
     const { width, height } = pageSizeOf(geometry);
     return rotation % 180 === 0 ? { width, height } : { width: height, height: width };
   });
+}
+
+function initialZoomOf(initialScale: number | ZoomPreset = "page-fit"): {
+  scale: number;
+  zoomMode: ZoomMode;
+} {
+  return typeof initialScale === "number"
+    ? { scale: initialScale, zoomMode: "custom" }
+    : { scale: 1, zoomMode: initialScale };
 }
 
 function toError(error: unknown): Error {

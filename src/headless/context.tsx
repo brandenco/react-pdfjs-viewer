@@ -50,11 +50,21 @@ export interface PdfViewerProviderProps {
   documentOptions?: Omit<DocumentInitParameters, "url" | "data"> | undefined;
   /** Default filename for downloads. Falls back to the URL's filename, then `document.pdf`. */
   filename?: string | undefined;
-  /** A scale (1 = 100%) or a fit preset. Default `"page-fit"`. */
+  /**
+   * A scale (1 = 100%) or a fit preset each document opens at. Read each time a document
+   * loads, so a new value applies from the next `src`. Default `"page-fit"`.
+   */
   initialScale?: number | ZoomPreset | undefined;
-  /** 1-based page each document opens at. Read when the provider mounts. Default 1. */
+  /**
+   * 1-based page each document opens at. Read each time a document loads, so a new value
+   * applies from the next `src`. Default 1.
+   */
   initialPage?: number | undefined;
-  /** Whether the thumbnail sidebar starts open. Default `false`. */
+  /**
+   * Whether the thumbnail sidebar starts open. This, `initialSidebarView` and
+   * `initialCursorMode` are the user's choices from then on, so they're read once, when
+   * the provider mounts, and survive loading another document. Default `false`.
+   */
   initialSidebarOpen?: boolean | undefined;
   /** What the sidebar shows first. Default `"thumbnails"`. */
   initialSidebarView?: SidebarView | undefined;
@@ -77,9 +87,10 @@ export interface PdfViewerProviderProps {
 }
 
 export function PdfViewerProvider(props: PdfViewerProviderProps): ReactNode {
-  const { src, children, workerSrc, filename } = props;
+  const { children, filename } = props;
 
-  // Initial-* and min/max options are read once, when the store is created.
+  // Sidebar, cursor mode and min/max options are read once, when the store is created.
+  // The initial scale and page are read again on every load, below.
   const [store] = useState(
     () =>
       new PdfViewerStore({
@@ -93,12 +104,7 @@ export function PdfViewerProvider(props: PdfViewerProviderProps): ReactNode {
       }),
   );
 
-  // Reload only when `src` or the worker changes; `documentOptions` is read at load time.
-  const documentOptions = useLatest(props.documentOptions);
-  useEffect(() => {
-    if (!src) return;
-    return store.load(src, documentOptions.current ?? {}, workerSrc);
-  }, [store, src, workerSrc, documentOptions]);
+  useDocumentLoading(store, props);
 
   useEffect(() => {
     store.setFilename(filename);
@@ -128,6 +134,23 @@ export function PdfViewerProvider(props: PdfViewerProviderProps): ReactNode {
       <ConfigContext value={config}>{children}</ConfigContext>
     </StoreContext>
   );
+}
+
+/**
+ * Loads `src`, again whenever it or the worker changes. `documentOptions`, `initialScale`
+ * and `initialPage` are read when a load starts, so changing them alone doesn't reload.
+ */
+function useDocumentLoading(store: PdfViewerStore, props: PdfViewerProviderProps): void {
+  const { src, workerSrc } = props;
+  const documentOptions = useLatest(props.documentOptions);
+  const initialView = useLatest({
+    initialScale: props.initialScale,
+    initialPage: props.initialPage,
+  });
+  useEffect(() => {
+    if (!src) return;
+    return store.load(src, documentOptions.current ?? {}, workerSrc, initialView.current);
+  }, [store, src, workerSrc, documentOptions, initialView]);
 }
 
 /** A ref that always holds the latest `value`, for reading inside effects without re-running them. */
