@@ -74,3 +74,32 @@ export const StaticThumbnailClass: Story = {
     await expect(canvas.getByRole("button", { name: "Page 2" })).toHaveClass("app-thumb");
   },
 };
+
+/** The width of the first thumbnail's image, and the list's width inside its padding. */
+function measure(canvasElement: HTMLElement): { image: number; available: number } {
+  const list = canvasElement.querySelector<HTMLElement>(".rpv-thumbnails")!;
+  const image = list.querySelector<HTMLElement>(".rpv-thumbnail-image");
+  const padding = parseFloat(getComputedStyle(list).paddingInlineStart) * 2;
+  return {
+    image: image?.getBoundingClientRect().width ?? 0,
+    available: Math.floor(list.clientWidth - padding),
+  };
+}
+
+/** `width="auto"` fills the list inside its padding, and follows it as it resizes. */
+export const AutoWidth: Story = {
+  args: { thumbnails: { width: "auto" } },
+  async play({ canvas, canvasElement }) {
+    await canvas.findByRole("button", { name: "Page 1" }, { timeout: 20_000 });
+    const before = measure(canvasElement);
+    await expect(before.available).toBeGreaterThan(100);
+    await expect(before.image).toBe(before.available);
+
+    canvasElement.querySelector<HTMLElement>(".rpv-thumbnails")!.style.width = "320px";
+    await waitFor(async () => {
+      const after = measure(canvasElement);
+      await expect(after.available).toBeGreaterThan(before.available);
+      await expect(after.image).toBe(after.available);
+    });
+  },
+};

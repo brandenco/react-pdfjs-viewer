@@ -284,12 +284,16 @@ ring), and both take `className` and `style`.
 
 `<PdfThumbnails>` props:
 
-| Prop                                   | What it does                                                                                                                           |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `width`                                | Thumbnail image width, in px. Default 120.                                                                                             |
-| `gap`                                  | Space between thumbnails, in px. Default 16.                                                                                           |
-| `overscan`, `renderDelay`              | As for `<PdfPages>`. Defaults 1 and 120.                                                                                               |
-| `thumbnailClassName`, `thumbnailStyle` | Added to each thumbnail button. Pass a function of `{ isCurrent, pageNumber }` to style by state, e.g. the current page with Tailwind. |
+| Prop                                   | What it does                                                                                                                                      |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`                                | Thumbnail image width, in px, or `"auto"` to fill the list inside its padding and follow it as it resizes (for a resizable sidebar). Default 120. |
+| `gap`                                  | Space between thumbnails, in px. Default 16.                                                                                                      |
+| `overscan`, `renderDelay`              | As for `<PdfPages>`. Defaults 1 and 120.                                                                                                          |
+| `thumbnailClassName`, `thumbnailStyle` | Added to each thumbnail button. Pass a function of `{ isCurrent, pageNumber }` to style by state, e.g. the current page with Tailwind.            |
+
+Rendered thumbnails are cached by width, so with `width="auto"` resizing the list
+re-renders the visible thumbnails once the width stays put for `renderDelay`. Give the
+list some padding, so the current-page outline and the focus ring aren't cut off.
 
 ### Page overlays and custom cursor modes
 

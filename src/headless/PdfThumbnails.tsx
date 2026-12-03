@@ -16,6 +16,7 @@ import type { PdfViewerStore } from "../core/store.ts";
 import type { Rotation } from "../core/types.ts";
 import { devicePixelRatio, releaseCanvas } from "./canvas.ts";
 import { useLabels, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
+import { useContentWidth } from "./use-content-width.ts";
 import { usePageLabels } from "./use-page-labels.ts";
 import { useVirtualList } from "./use-virtual-list.ts";
 
@@ -42,8 +43,12 @@ export interface PdfThumbnailsProps {
     | CSSProperties
     | ((state: ThumbnailState) => CSSProperties | undefined)
     | undefined;
-  /** Thumbnail image width, in px. Default 120. */
-  width?: number | undefined;
+  /**
+   * Thumbnail image width, in px, or `"auto"` to fill the list's width inside its
+   * padding, following it as it resizes. With `"auto"`, give the list some padding so the
+   * current-page outline and focus ring aren't cut off. Default 120.
+   */
+  width?: number | "auto" | undefined;
   /** Space between thumbnails, in px. Default 16. */
   gap?: number | undefined;
   /** How far beyond the viewport to render thumbnails, as a fraction of its height. Default 1. */
@@ -57,7 +62,7 @@ const LABEL_HEIGHT = 20;
 
 /** Scrollable list of page thumbnails. Click one to go to that page; follows the current page. */
 export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
-  const { className, style, width = 120, gap = 16, overscan = 1, renderDelay = 120 } = props;
+  const { className, style, gap = 16, overscan = 1, renderDelay = 120 } = props;
   const { thumbnailClassName, thumbnailStyle } = props;
   const store = usePdfViewerStore();
   const doc = usePdfViewerState((state) => state.document);
@@ -67,13 +72,17 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
   const { labelOf } = usePageLabels();
   const labels = useLabels();
   const containerRef = useRef<HTMLElement>(null);
+  const isAutoWidth = props.width === "auto";
+  const measuredWidth = useContentWidth(containerRef, isAutoWidth);
+  const width = props.width === "auto" ? measuredWidth : (props.width ?? 120);
 
   const layout = useMemo(() => {
     function thumbnailHeight(index: number): number {
       const page = pageSizes[index]!;
       return Math.round((width * page.height) / page.width) + LABEL_HEIGHT;
     }
-    return computeListLayout(pageSizes.length, thumbnailHeight, gap);
+    // Nothing to lay out until an "auto" width has been measured.
+    return computeListLayout(width > 0 ? pageSizes.length : 0, thumbnailHeight, gap);
   }, [pageSizes, width, gap]);
 
   const visibleThumbnails = useVirtualList(containerRef, layout, { overscan });
@@ -83,7 +92,9 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
     <nav
       ref={containerRef}
       className={className ? `rpv-thumbnails ${className}` : "rpv-thumbnails"}
-      style={style}
+      // A scrollbar appearing would narrow an "auto" width, which shortens the list, which
+      // can remove the scrollbar again. Reserving its space keeps the width steady.
+      style={isAutoWidth ? { scrollbarGutter: "stable", ...style } : style}
       aria-label={labels.thumbnails}
     >
       {/* A list with each item's position, like the pages (see PdfPages). */}
