@@ -50,7 +50,7 @@ If you're picking a PDF viewer for React, you're usually choosing between:
 This library sits in between. You get a complete viewer in one component, and every
 part of it is a React component or hook you can replace, restyle, or use on its own.
 The state lives in hooks, so your components can read and drive the viewer directly.
-It stays small too: a viewer with the full UI is 23.9 kB gzipped up front, with pdf.js
+It stays small too: a viewer with the full UI is 24.3 kB gzipped up front, with pdf.js
 loaded on demand (see [Entry points](#entry-points)).
 
 ## Getting started
@@ -167,9 +167,9 @@ they're needed.
 
 | You use                   | JS      |
 | ------------------------- | ------- |
-| The provider and one hook | 5.5 kB  |
-| `PdfPages` and a hook     | 13.5 kB |
-| `<PdfViewer>`             | 23.9 kB |
+| The provider and one hook | 5.6 kB  |
+| `PdfPages` and a hook     | 13.6 kB |
+| `<PdfViewer>`             | 24.3 kB |
 
 ## Composing your own viewer
 
