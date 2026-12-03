@@ -367,6 +367,7 @@ Import one stylesheet, once, in your app's entry point or a global CSS file:
 | `@brandenco/react-pdfjs-viewer/core.css` | You style everything yourself, either headless or restyling the UI components from scratch. |
 
 `core.css` contains only what the viewer needs to work: page layout for virtualization,
+a white page background (so pages that haven't rendered yet aren't see-through),
 the selectable text and link layers, search highlights, and the thumbnail list's layout,
 with an outline on the current page's thumbnail and a focus ring for keyboard users
 (both in `--rpv-accent`, or the text color if it's unset).
@@ -393,17 +394,18 @@ in `:where()`, so it has zero specificity. That means your styles win:
 Set the `--rpv-*` custom properties on the viewer or any ancestor, including `:root`.
 The defaults use `light-dark()`, so they follow the page's `color-scheme`.
 
-| Token                                                                    | Controls                                   |
-| ------------------------------------------------------------------------ | ------------------------------------------ |
-| `--rpv-background`                                                       | Behind the pages                           |
-| `--rpv-surface`, `--rpv-surface-muted`, `--rpv-surface-active`           | Toolbar, sidebar, button states            |
-| `--rpv-text`, `--rpv-text-muted`                                         | Text colors                                |
-| `--rpv-border`, `--rpv-accent`, `--rpv-radius`                           | Borders, accent color, rounding            |
-| `--rpv-accent`                                                           | Current and focused thumbnail (`core.css`) |
-| `--rpv-duration`                                                         | Transition length                          |
-| `--rpv-page-background`, `--rpv-page-shadow`                             | The pages themselves                       |
-| `--rpv-highlight`, `--rpv-highlight-active`, `--rpv-highlight-underline` | Search highlights (`core.css`)             |
-| `--rpv-selection`                                                        | Text selection (`core.css`)                |
+| Token                                                                    | Controls                                            |
+| ------------------------------------------------------------------------ | --------------------------------------------------- |
+| `--rpv-background`                                                       | Behind the pages                                    |
+| `--rpv-surface`, `--rpv-surface-muted`, `--rpv-surface-active`           | Toolbar, sidebar, button states                     |
+| `--rpv-text`, `--rpv-text-muted`                                         | Text colors                                         |
+| `--rpv-border`, `--rpv-accent`, `--rpv-radius`                           | Borders, accent color, rounding                     |
+| `--rpv-accent`                                                           | Current and focused thumbnail (`core.css`)          |
+| `--rpv-duration`                                                         | Transition length                                   |
+| `--rpv-page-background`                                                  | Page color, shown until a page renders (`core.css`) |
+| `--rpv-page-shadow`                                                      | Shadow around the pages                             |
+| `--rpv-highlight`, `--rpv-highlight-active`, `--rpv-highlight-underline` | Search highlights (`core.css`)                      |
+| `--rpv-selection`                                                        | Text selection (`core.css`)                         |
 
 ### `className` and `style`
 

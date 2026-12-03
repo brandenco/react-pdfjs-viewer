@@ -61,6 +61,8 @@
     margin-inline: auto;
     overflow: hidden;
     contain: strict;
+    /* Paper, so a page that hasn't rendered yet doesn't show what's behind it. */
+    background: var(--rpv-page-background, #fff);
   }
   .rpv-page-canvas {
     position: absolute;
