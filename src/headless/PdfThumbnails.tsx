@@ -19,9 +19,29 @@ import { useLabels, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
 import { usePageLabels } from "./use-page-labels.ts";
 import { useVirtualList } from "./use-virtual-list.ts";
 
+/** What `thumbnailClassName` and `thumbnailStyle` functions get for each thumbnail. */
+export interface ThumbnailState {
+  /** Whether it's the page being read. */
+  isCurrent: boolean;
+  /** 1-based. */
+  pageNumber: number;
+}
+
 export interface PdfThumbnailsProps {
+  /** Added to the list's own class. */
   className?: string | undefined;
+  /** Inline styles for the list. */
   style?: CSSProperties | undefined;
+  /**
+   * Added to each thumbnail button (`.rpv-thumbnail`), alongside ours. Pass a function to
+   * style by state, such as the current page, with class-based styling (StyleX, Tailwind).
+   */
+  thumbnailClassName?: string | ((state: ThumbnailState) => string | undefined) | undefined;
+  /** Inline styles for each thumbnail button. Pass a function to style by state. */
+  thumbnailStyle?:
+    | CSSProperties
+    | ((state: ThumbnailState) => CSSProperties | undefined)
+    | undefined;
   /** Thumbnail image width, in px. Default 120. */
   width?: number | undefined;
   /** Space between thumbnails, in px. Default 16. */
@@ -38,6 +58,7 @@ const LABEL_HEIGHT = 20;
 /** Scrollable list of page thumbnails. Click one to go to that page; follows the current page. */
 export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
   const { className, style, width = 120, gap = 16, overscan = 1, renderDelay = 120 } = props;
+  const { thumbnailClassName, thumbnailStyle } = props;
   const store = usePdfViewerStore();
   const doc = usePdfViewerState((state) => state.document);
   const pageSizes = usePdfViewerState((state) => state.pageSizes);
@@ -76,6 +97,7 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
         {doc &&
           indexesIn(visibleThumbnails).map((pageIndex) => {
             const label = labelOf(pageIndex + 1);
+            const state = { isCurrent: pageIndex === currentPage - 1, pageNumber: pageIndex + 1 };
             return (
               <Thumbnail
                 key={pageIndex}
@@ -89,7 +111,15 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
                 top={layout.tops[pageIndex]!}
                 width={width}
                 imageHeight={layout.heights[pageIndex]! - LABEL_HEIGHT}
-                isCurrent={pageIndex === currentPage - 1}
+                isCurrent={state.isCurrent}
+                className={
+                  typeof thumbnailClassName === "function"
+                    ? thumbnailClassName(state)
+                    : thumbnailClassName
+                }
+                style={
+                  typeof thumbnailStyle === "function" ? thumbnailStyle(state) : thumbnailStyle
+                }
                 renderDelay={renderDelay}
               />
             );
@@ -132,12 +162,15 @@ interface ThumbnailProps {
   width: number;
   imageHeight: number;
   isCurrent: boolean;
+  /** The app's class and inline styles for the button. */
+  className: string | undefined;
+  style: CSSProperties | undefined;
   renderDelay: number;
 }
 
 const Thumbnail = memo(function Thumbnail(props: ThumbnailProps) {
   const { store, pageIndex, pageCount, label, accessibleName, top, width, imageHeight } = props;
-  const { isCurrent } = props;
+  const { isCurrent, className, style } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useThumbnailImage(props, canvasRef);
 
@@ -150,7 +183,8 @@ const Thumbnail = memo(function Thumbnail(props: ThumbnailProps) {
     >
       <button
         type="button"
-        className="rpv-thumbnail"
+        className={className ? `rpv-thumbnail ${className}` : "rpv-thumbnail"}
+        style={style}
         aria-label={accessibleName}
         aria-current={isCurrent ? "page" : undefined}
         data-current={isCurrent ? "" : undefined}

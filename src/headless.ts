@@ -86,7 +86,11 @@ export {
   type PageTransform,
   type ViewportRect,
 } from "./core/page-geometry.ts";
-export { PdfThumbnails, type PdfThumbnailsProps } from "./headless/PdfThumbnails.tsx";
+export {
+  PdfThumbnails,
+  type PdfThumbnailsProps,
+  type ThumbnailState,
+} from "./headless/PdfThumbnails.tsx";
 
 export type {
   BuiltInCursorMode,

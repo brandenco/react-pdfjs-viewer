@@ -264,6 +264,17 @@ describe("published CSS", () => {
     expect(ui).not.toContain("@import");
   });
 
+  test("core.css alone marks the current thumbnail and shows keyboard focus", () => {
+    const core = readDist("core.css");
+    const thumbnailImage = core.slice(core.indexOf(":where(.rpv-thumbnail-image)"));
+    expect(thumbnailImage).toMatch(
+      /:where\(\[data-current\] > &\) \{\s*outline: 2px solid var\(--rpv-accent, currentColor\)/,
+    );
+    expect(thumbnailImage).toMatch(
+      /:where\(:focus-visible > &\) \{\s*outline: 2px dashed var\(--rpv-accent, currentColor\)/,
+    );
+  });
+
   test("every selector has zero specificity", () => {
     for (const file of ["core.css", "ui.css"]) {
       const results = selectorSpecificity(readDist(file));

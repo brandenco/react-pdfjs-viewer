@@ -248,7 +248,8 @@
   }
 
   /* ---------------------------------------------------------------------------
-   * Thumbnails: the virtualized list's layout, and a neutral button.
+   * Thumbnails: the virtualized list's layout, a neutral button, and the least
+   * needed to be usable: a mark on the current page and a visible keyboard focus.
    * ------------------------------------------------------------------------- */
   .rpv-thumbnails {
     position: relative;
@@ -280,9 +281,23 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+
+    /* Focus is shown on the image instead. */
+    &:focus-visible {
+      outline: none;
+    }
   }
   .rpv-thumbnail-image {
     display: block;
+    outline-offset: 2px;
+
+    [data-current] > & {
+      outline: 2px solid var(--rpv-accent, currentColor);
+    }
+    /* Dashed, so focus and the current page look different where they coincide. */
+    :focus-visible > & {
+      outline: 2px dashed var(--rpv-accent, currentColor);
+    }
   }
   /* <PdfThumbnails> lays items out assuming this line height for the label. */
   .rpv-thumbnail-label {

@@ -260,7 +260,8 @@ See [`CustomControls.tsx`](example/src/examples/CustomControls.tsx).
 
 `<PdfPages>` is the scrollable, virtualized page list: the canvas, selectable text,
 search highlights and clickable links. `<PdfThumbnails>` is the virtualized thumbnail
-list. Both only style their layout, and both take `className` and `style`.
+list. Both only style their layout (plus the current thumbnail's outline and a focus
+ring), and both take `className` and `style`.
 
 `<PdfPages>` props:
 
@@ -275,6 +276,15 @@ list. Both only style their layout, and both take `className` and `style`.
 | `externalLinkTarget`               | Where external links open. Default `"_blank"`.                                                                               |
 | `loadingFallback`, `errorFallback` | What to show while loading or after an error.                                                                                |
 | `renderPageOverlay`                | Your own layer on each page. See below.                                                                                      |
+
+`<PdfThumbnails>` props:
+
+| Prop                                   | What it does                                                                                                                           |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`                                | Thumbnail image width, in px. Default 120.                                                                                             |
+| `gap`                                  | Space between thumbnails, in px. Default 16.                                                                                           |
+| `overscan`, `renderDelay`              | As for `<PdfPages>`. Defaults 1 and 120.                                                                                               |
+| `thumbnailClassName`, `thumbnailStyle` | Added to each thumbnail button. Pass a function of `{ isCurrent, pageNumber }` to style by state, e.g. the current page with Tailwind. |
 
 ### Page overlays and custom cursor modes
 
@@ -352,7 +362,9 @@ Import one stylesheet, once, in your app's entry point or a global CSS file:
 | `@brandenco/react-pdfjs-viewer/core.css` | You style everything yourself, either headless or restyling the UI components from scratch. |
 
 `core.css` contains only what the viewer needs to work: page layout for virtualization,
-the selectable text and link layers, search highlights, and the thumbnail list's layout.
+the selectable text and link layers, search highlights, and the thumbnail list's layout,
+with an outline on the current page's thumbnail and a focus ring for keyboard users
+(both in `--rpv-accent`, or the text color if it's unset).
 If you import neither file, `<PdfPages>` logs a warning.
 
 ### Overriding the styles
@@ -376,16 +388,17 @@ in `:where()`, so it has zero specificity. That means your styles win:
 Set the `--rpv-*` custom properties on the viewer or any ancestor, including `:root`.
 The defaults use `light-dark()`, so they follow the page's `color-scheme`.
 
-| Token                                                                    | Controls                        |
-| ------------------------------------------------------------------------ | ------------------------------- |
-| `--rpv-background`                                                       | Behind the pages                |
-| `--rpv-surface`, `--rpv-surface-muted`, `--rpv-surface-active`           | Toolbar, sidebar, button states |
-| `--rpv-text`, `--rpv-text-muted`                                         | Text colors                     |
-| `--rpv-border`, `--rpv-accent`, `--rpv-radius`                           | Borders, accent color, rounding |
-| `--rpv-duration`                                                         | Transition length               |
-| `--rpv-page-background`, `--rpv-page-shadow`                             | The pages themselves            |
-| `--rpv-highlight`, `--rpv-highlight-active`, `--rpv-highlight-underline` | Search highlights (`core.css`)  |
-| `--rpv-selection`                                                        | Text selection (`core.css`)     |
+| Token                                                                    | Controls                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------ |
+| `--rpv-background`                                                       | Behind the pages                           |
+| `--rpv-surface`, `--rpv-surface-muted`, `--rpv-surface-active`           | Toolbar, sidebar, button states            |
+| `--rpv-text`, `--rpv-text-muted`                                         | Text colors                                |
+| `--rpv-border`, `--rpv-accent`, `--rpv-radius`                           | Borders, accent color, rounding            |
+| `--rpv-accent`                                                           | Current and focused thumbnail (`core.css`) |
+| `--rpv-duration`                                                         | Transition length                          |
+| `--rpv-page-background`, `--rpv-page-shadow`                             | The pages themselves                       |
+| `--rpv-highlight`, `--rpv-highlight-active`, `--rpv-highlight-underline` | Search highlights (`core.css`)             |
+| `--rpv-selection`                                                        | Text selection (`core.css`)                |
 
 ### `className` and `style`
 
