@@ -82,9 +82,9 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@storybook/addon-a11y": "^10.6.7",
-    "@storybook/addon-vitest": "^10.6.7",
-    "@storybook/react-vite": "^10.6.7",
+    "@storybook/addon-a11y": "^11.0.0",
+    "@storybook/addon-vitest": "^11.0.0",
+    "@storybook/react-vite": "^11.0.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -101,7 +101,7 @@
     "publint": "^0.3.25",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "storybook": "^10.6.9",
+    "storybook": "^11.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"
