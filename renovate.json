@@ -5,6 +5,12 @@
     {
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "automerge": true
+    },
+    {
+      "description": "pdfjs-dist-6.0 is the oldest supported pdf.js, used by test:compat. Only take 6.0.x patches.",
+      "matchDepNames": ["pdfjs-dist-6.0"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
     }
   ],
   "platformAutomerge": true
