@@ -234,8 +234,8 @@ importers:
         specifier: ^6.5.438
         version: 6.5.438
       pdfjs-dist-6.0:
-        specifier: npm:pdfjs-dist@6.5.438
-        version: pdfjs-dist@6.5.438
+        specifier: npm:pdfjs-dist@6.0.227
+        version: pdfjs-dist@6.0.227
       playwright:
         specifier: ^1.65.1
         version: 1.65.2
@@ -1937,6 +1937,10 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
+  pdfjs-dist@6.0.227:
+    resolution: {integrity: sha512-/P6M4SXw+70waMVLUM7rdRtvo+dEzqE1t6W/zQNvBETo2MaRa5rrvCcAYdfWGiUzadTgM0lJmRApUrW0d9zgKg==}
+    engines: {node: '>=22.13.0 || >=24'}
+
   pdfjs-dist@6.5.438:
     resolution: {integrity: sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==}
     engines: {node: '>=22.13.0 || >=24'}
@@ -3315,6 +3319,10 @@ snapshots:
   parse5@6.0.1: {}
 
   pathe@2.0.3: {}
+
+  pdfjs-dist@6.0.227:
+    optionalDependencies:
+      '@napi-rs/canvas': 1.1.0
 
   pdfjs-dist@6.5.438:
     optionalDependencies:
