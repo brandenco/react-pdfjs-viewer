@@ -1,7 +1,7 @@
 [tools]
 # Keep in step with package.json: `devEngines.runtime` (^26.13.0) and `packageManager`.
 node = "26.15"
-"npm:pnpm" = "12.28.0"
+"npm:pnpm" = "12.29.0"
 
 [env]
 # Lets you run the project's CLIs (oxlint, oxfmt, tsc, vitest, ...) without `pnpm exec`.
