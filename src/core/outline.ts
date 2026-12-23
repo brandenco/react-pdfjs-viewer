@@ -60,8 +60,9 @@ export async function loadOutlinePages(
 }
 
 /**
- * The entry for the page being read: the last one, in reading order, that starts on or
- * before it. Its ancestors come along, to mark collapsed parents that contain it.
+ * The entry for the page being read: the one that starts closest before it, or on it (the
+ * last of several on one page). Its ancestors come along, to mark collapsed parents that
+ * contain it.
  */
 export function outlineEntryAt(
   entries: readonly OutlineEntryPage[],
@@ -69,8 +70,10 @@ export function outlineEntryAt(
 ): OutlineEntryPage | null {
   let current: OutlineEntryPage | null = null;
   for (const entry of entries) {
-    if (entry.pageIndex <= pageIndex) current = entry;
-    // Outlines are almost always in page order, but nothing requires it, so don't stop early.
+    // Outlines are almost always in page order, but nothing requires it: a "Back to cover"
+    // entry at the end isn't where the reader is.
+    const isCloser = entry.pageIndex >= (current?.pageIndex ?? 0);
+    if (entry.pageIndex <= pageIndex && isCloser) current = entry;
   }
   return current;
 }

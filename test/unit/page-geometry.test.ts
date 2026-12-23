@@ -83,7 +83,7 @@ describe("readPageGeometry", () => {
   test("reads the view box and rotation; the size matches pdf.js", async () => {
     const page = await doc.current.getPage(1);
     const geometry = readPageGeometry(page);
-    expect(geometry).toEqual({ view: [0, 0, 612, 792], rotate: 0 });
+    expect(geometry).toEqual({ view: [0, 0, 612, 792], rotate: 0, userUnit: 1 });
     const { width, height } = page.getViewport({ scale: 1 });
     expect(pageSizeOf(geometry)).toEqual({ width, height });
     expect(pageSizeOf({ view: offsetView, rotate: 90 })).toEqual({ width: 800, height: 500 });

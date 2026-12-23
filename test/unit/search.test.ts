@@ -83,6 +83,28 @@ describe("buildSearchRegExp", () => {
     expect(matchesIn("pages 10-\n20", "1020")).toEqual([]);
   });
 
+  test("keeps a real hyphen at the end of a line, without the line break", () => {
+    expect(matchesIn("since COVID-\n19 began", "COVID-19")).toEqual(["COVID-\n19"]);
+    expect(matchesIn("an Anglo-\nSaxon word", "Anglo-Saxon")).toEqual(["Anglo-\nSaxon"]);
+    // A dash after a space isn't part of a word: the line break still separates words.
+    expect(matchesIn("one -\ntwo", "- two")).toEqual(["-\ntwo"]);
+  });
+
+  test("matches typographic punctuation by what people type", () => {
+    expect(matchesIn("I don\u2019t know", "don't")).toEqual(["don\u2019t"]);
+    expect(matchesIn("the \u201Cnet loss\u201D line", '"net loss"')).toEqual([
+      "\u201Cnet loss\u201D",
+    ]);
+    expect(matchesIn("well\u2010known", "well-known")).toEqual(["well\u2010known"]);
+    expect(matchesIn("add \u00BD cup", "1/2 cup")).toEqual(["\u00BD cup"]);
+    // And the other way around.
+    expect(matchesIn("I don't know", "don\u2019t")).toEqual(["don't"]);
+  });
+
+  test("ignores line breaks inside Chinese and Japanese text", () => {
+    expect(matchesIn("これは日本\n語です", "日本語")).toEqual(["日本\n語"]);
+  });
+
   test("ignores soft hyphens", () => {
     expect(matchesIn("hyphen\u00ADation", "hyphenation")).toEqual(["hyphen\u00ADation"]);
   });

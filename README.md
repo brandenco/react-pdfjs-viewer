@@ -28,7 +28,7 @@ Storybook.
   zooms around the pointer.
 - **Search.** Results stream in on large documents and are highlighted with the CSS
   Custom Highlight API. It matches text however it's encoded, including ligatures ("ﬁ"),
-  full-width letters, words hyphenated across lines, and optionally accents.
+  curly quotes, full-width letters, words hyphenated across lines, and optionally accents.
 - **Isolated styles.** All CSS lives in the `rpv` cascade layer, so it never overrides
   your styles, and any rule you write overrides it.
 - **SSR-safe.** pdf.js is only loaded on the client.
@@ -50,7 +50,7 @@ If you're picking a PDF viewer for React, you're usually choosing between:
 This library sits in between. You get a complete viewer in one component, and every
 part of it is a React component or hook you can replace, restyle, or use on its own.
 The state lives in hooks, so your components can read and drive the viewer directly.
-It stays small too: a viewer with the full UI is 24.3 kB gzipped up front, with pdf.js
+It stays small too: a viewer with the full UI is 25.4 kB gzipped up front, with pdf.js
 loaded on demand (see [Entry points](#entry-points)). Coming from pdf.js or react-pdf?
 See [Migrating](#migrating-from-pdfjs-pdfviewer).
 
@@ -215,9 +215,9 @@ they're needed.
 
 | You use                   | JS      |
 | ------------------------- | ------- |
-| The provider and one hook | 5.6 kB  |
-| `PdfPages` and a hook     | 13.6 kB |
-| `<PdfViewer>`             | 24.3 kB |
+| The provider and one hook | 5.9 kB  |
+| `PdfPages` and a hook     | 14.4 kB |
+| `<PdfViewer>`             | 25.4 kB |
 
 ### Examples
 
@@ -541,7 +541,8 @@ and `countLabel` ("of 40").
 
 `useSearchField({ debounce, announceDelay, onEscape })` is for a search input: search as
 you type (after `debounce`, 250 ms by default), Enter / Shift+Enter to step through
-results, Escape to close. It returns `inputProps`, `countLabel`, `spokenCountLabel`
+results, Escape to close. It also shows searches your app starts with
+`useSearch().search()`. It returns `inputProps`, `countLabel`, `spokenCountLabel`
 ("Result 3 of 12"), `announcement` for an `aria-live` region, and `search` (what
 `useSearch()` returns). The announcement is filled in once the search finishes and the
 user has stopped typing for `announceDelay` (500 ms by default).

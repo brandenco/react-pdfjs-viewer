@@ -32,14 +32,20 @@ export function filenameFromSource(source: PdfSource): string | undefined {
 const PAGES_PER_BATCH = 64;
 
 /**
- * Reads the geometry (size, view box, rotation) of every page after the first, in
- * batches, at background priority so it never competes with rendering. Yields
- * `[pageIndex, geometry]` pairs batch by batch.
+ * Reads the geometry (size, view box, rotation) of every page, in batches, at background
+ * priority so it never competes with rendering. The batch nearest to `currentPage()` goes
+ * first, so in a very large document the pages being read don't wait for all the others.
+ * Yields `[pageIndex, geometry]` pairs batch by batch.
  */
 export async function* readPageGeometries(
   doc: PDFDocumentProxy,
+  currentPage: () => number,
 ): AsyncGenerator<[pageIndex: number, geometry: PageGeometry][]> {
-  for (let first = 2; first <= doc.numPages; first += PAGES_PER_BATCH) {
+  const unread: number[] = []; // the first page of each batch
+  for (let page = 1; page <= doc.numPages; page += PAGES_PER_BATCH) unread.push(page);
+
+  while (unread.length > 0) {
+    const first = takeNearest(unread, currentPage() - PAGES_PER_BATCH / 2);
     const last = Math.min(doc.numPages, first + PAGES_PER_BATCH - 1);
 
     const pages: Promise<PDFPageProxy>[] = [];
@@ -62,4 +68,13 @@ export async function* readPageGeometries(
     // oxlint-disable-next-line no-await-in-loop
     await yieldToMain("background");
   }
+}
+
+/** Removes and returns the number closest to `target`. */
+function takeNearest(numbers: number[], target: number): number {
+  let nearest = 0;
+  for (let index = 1; index < numbers.length; index++) {
+    if (Math.abs(numbers[index]! - target) < Math.abs(numbers[nearest]! - target)) nearest = index;
+  }
+  return numbers.splice(nearest, 1)[0]!;
 }

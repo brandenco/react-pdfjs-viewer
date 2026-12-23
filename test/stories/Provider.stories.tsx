@@ -5,6 +5,7 @@ import {
   useOutlineEntry,
   usePageNavigation,
   usePdfViewerStore,
+  useSearch,
   useZoom,
   type OutlineItem,
   type Outline,
@@ -185,5 +186,78 @@ export const ActionErrorsWithoutHandler: Story = {
     } finally {
       reported.mockRestore();
     }
+  },
+};
+
+/** An app's failing `onDocumentLoad` is reported, and the document opens all the same. */
+export const FailingLoadCallback: Story = {
+  render: () => (
+    <PdfViewerProvider
+      src={getDocument("3 pages")}
+      workerSrc={workerSrc}
+      onDocumentLoad={() => {
+        throw new Error("app bug");
+      }}
+    >
+      <PdfPages />
+    </PdfViewerProvider>
+  ),
+  async play({ canvas }) {
+    const reported = spyOn(globalThis, "reportError").mockImplementation(() => {});
+    try {
+      await canvas.findByRole("listitem", { name: "Page 1" }, { timeout: 20_000 });
+      await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+      await expect(reported).toHaveBeenCalledExactlyOnceWith(new Error("app bug"));
+    } finally {
+      reported.mockRestore();
+    }
+  },
+};
+
+/** Opens the search bar and searches in one go, then searches for something else. */
+function SearchFromApp(): ReactNode {
+  const { setOpen, search } = useSearch();
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          search("Milestone").catch(reportError);
+        }}
+      >
+        Find milestones
+      </button>
+      <button type="button" onClick={() => void search("Page 3 of").catch(reportError)}>
+        Find page 3
+      </button>
+    </>
+  );
+}
+
+/** The search bar shows, and doesn't replace, a search the app started. */
+export const SearchStartedByApp: Story = {
+  render: () => (
+    <PdfViewerProvider src={getDocument("40 pages")} workerSrc={workerSrc}>
+      <PdfViewerShell>
+        <SearchFromApp />
+        <PdfSearchBar debounce={50} />
+        <PdfPages />
+      </PdfViewerShell>
+    </PdfViewerProvider>
+  ),
+  async play({ canvas, userEvent }) {
+    await canvas.findByRole("listitem", { name: "Page 1" }, { timeout: 20_000 });
+    await userEvent.click(canvas.getByRole("button", { name: "Find milestones" }));
+    const input = canvas.getByRole("searchbox");
+    await waitFor(() => expect(input).toHaveAccessibleDescription("Result 1 of 4"));
+    // Longer than the field's own debounce: its first search must not be for nothing.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await expect(input).toHaveValue("Milestone");
+    await expect(input).toHaveAccessibleDescription("Result 1 of 4");
+
+    await userEvent.click(canvas.getByRole("button", { name: "Find page 3" }));
+    await waitFor(() => expect(input).toHaveAccessibleDescription("Result 1 of 1"));
+    await expect(input).toHaveValue("Page 3 of");
   },
 };

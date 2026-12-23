@@ -8,6 +8,11 @@ export interface PageGeometry {
   readonly view: readonly [number, number, number, number];
   /** The page's own clockwise rotation (its /Rotate entry). */
   readonly rotate: Rotation;
+  /**
+   * The size of one unit of user space, in points (its /UserUnit entry). Large-format
+   * drawings use it to go past the maximum page size. Default 1.
+   */
+  readonly userUnit?: number | undefined;
 }
 
 /** A rectangle in px from a page's top-left corner, as shown on screen. */
@@ -36,24 +41,31 @@ export interface PageTransform {
 
 export function readPageGeometry(page: PDFPageProxy): PageGeometry {
   const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = page.view;
-  return { view: [x1, y1, x2, y2], rotate: normalizeRotation(page.rotate) };
+  return {
+    view: [x1, y1, x2, y2],
+    rotate: normalizeRotation(page.rotate),
+    userUnit: page.userUnit,
+  };
 }
 
 /** The page's size at scale 1 with its own rotation applied (not the viewer's). */
-export function pageSizeOf({ view, rotate }: PageGeometry): PageSize {
-  const width = Math.abs(view[2] - view[0]);
-  const height = Math.abs(view[3] - view[1]);
+export function pageSizeOf({ view, rotate, userUnit = 1 }: PageGeometry): PageSize {
+  const width = Math.abs(view[2] - view[0]) * userUnit;
+  const height = Math.abs(view[3] - view[1]) * userUnit;
   return rotate % 180 === 0 ? { width, height } : { width: height, height: width };
 }
 
 export function isSameGeometry(a: PageGeometry | undefined, b: PageGeometry): boolean {
   return (
-    a !== undefined && a.rotate === b.rotate && a.view.every((value, i) => value === b.view[i])
+    a !== undefined &&
+    a.rotate === b.rotate &&
+    a.userUnit === b.userUnit &&
+    a.view.every((value, i) => value === b.view[i])
   );
 }
 
 /**
- * The transform for a page shown at `scale` (CSS px per PDF unit) with the viewer's
+ * The transform for a page shown at `scale` (CSS px per PDF point) with the viewer's
  * `rotation` added to the page's own.
  */
 export function createPageTransform(
@@ -63,7 +75,7 @@ export function createPageTransform(
 ): PageTransform {
   const [m0, m1, m2, m3, m4, m5] = viewportMatrix(
     geometry.view,
-    scale,
+    scale * (geometry.userUnit ?? 1),
     normalizeRotation(geometry.rotate + rotation),
   );
   const determinant = m0 * m3 - m1 * m2;

@@ -23,6 +23,7 @@ export function useSearchHighlights(pageIndex: number, textLayer: TextLayer | nu
 
     let isCurrent = true;
     let removeHighlights: (() => void) | undefined;
+    let forgetActive: (() => void) | undefined;
 
     function highlight(pageText: PageText): void {
       if (!isCurrent) return;
@@ -34,9 +35,8 @@ export function useSearchHighlights(pageIndex: number, textLayer: TextLayer | nu
       );
       removeHighlights = highlights.remove;
 
-      const internals = storeInternals(store);
-      if (highlights.active && activeMatch && internals.takeMatchToReveal(activeMatch)) {
-        internals.scrollIntoView(highlights.active);
+      if (highlights.active && activeMatch) {
+        forgetActive = storeInternals(store).activeMatchShown(activeMatch, highlights.active);
       }
     }
 
@@ -45,6 +45,7 @@ export function useSearchHighlights(pageIndex: number, textLayer: TextLayer | nu
 
     return () => {
       isCurrent = false;
+      forgetActive?.();
       removeHighlights?.();
     };
   }, [store, pageIndex, textLayer, ranges, activeMatch]);

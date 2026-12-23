@@ -59,7 +59,8 @@ export interface SearchField {
 /**
  * A search-as-you-type field: searches after typing pauses, Enter / Shift+Enter go to
  * the next / previous match (ignoring Enter that confirms an input method's composition),
- * Escape closes. Also provides the result count, for the eye and for screen readers.
+ * Escape closes. Follows searches your app starts (`useSearch().search()`). Also provides
+ * the result count, for the eye and for screen readers.
  */
 export function useSearchField(options: SearchFieldOptions = {}): SearchField {
   const { debounce = 250, announceDelay = 500 } = options;
@@ -74,6 +75,15 @@ export function useSearchField(options: SearchFieldOptions = {}): SearchField {
   // A new document (or the first one, if the user typed while it loaded) is searched
   // for what's in the field: loading a document clears the store's search.
   const doc = usePdfViewerState((state) => state.document);
+  // Follow a search the app started (React's "adjust state while rendering" pattern). The
+  // field's own searches change nothing here. A document closing also clears the store's
+  // query; the text stays then, for the next document.
+  const [storeQuery, setStoreQuery] = useState(search.query);
+  if (search.query !== storeQuery) {
+    setStoreQuery(search.query);
+    if (search.query !== "" || doc !== null) setQuery(search.query);
+  }
+
   useEffect(() => {
     const timer = setTimeout(() => {
       const current = store.getState().search;

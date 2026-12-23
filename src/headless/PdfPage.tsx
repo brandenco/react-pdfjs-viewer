@@ -55,6 +55,8 @@ export interface PdfPageProps {
   /** The render delay after a scale change, while more zoom steps are likely. */
   zoomRenderDelay: number;
   maxCanvasPixels: number;
+  /** The screen's device pixel ratio. */
+  pixelRatio: number;
   /** Handles clicks on links. `null` skips the annotation layer. */
   linkService: PdfjsLinkService | null;
   /** The page's view box and own rotation, for the overlay's coordinate helpers. */
@@ -71,7 +73,7 @@ export interface PageOverlayInfo extends PageTransform {
   /** The page's (and the overlay's) size on screen, in CSS px. */
   width: number;
   height: number;
-  /** CSS px per PDF unit: the zoom × 96/72. */
+  /** CSS px per PDF unit: the zoom × 96/72, times the page's /UserUnit if it has one. */
   scale: number;
   /** Clockwise rotation on screen: the page's own plus the viewer's. */
   rotation: Rotation;
@@ -81,6 +83,7 @@ export interface PageOverlayInfo extends PageTransform {
 export const PdfPage: (props: PdfPageProps) => ReactNode = memo(function PdfPage(props) {
   const { document: doc, pageIndex, pageCount, cssScale, rotation, top, width, height } = props;
   const { geometry, renderOverlay, label } = props;
+  const pdfUnitScale = cssScale * (geometry.userUnit ?? 1);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const textHostRef = useRef<HTMLDivElement>(null);
   const annotationHostRef = useRef<HTMLDivElement>(null);
@@ -100,16 +103,16 @@ export const PdfPage: (props: PdfPageProps) => ReactNode = memo(function PdfPage
             pageNumber: pageIndex + 1,
             width,
             height,
-            scale: cssScale,
+            scale: pdfUnitScale,
             rotation: normalizeRotation(geometry.rotate + rotation),
             ...createPageTransform(geometry, cssScale, rotation),
           }
         : null,
-    [renderOverlay, pageIndex, width, height, cssScale, rotation, geometry],
+    [renderOverlay, pageIndex, width, height, cssScale, pdfUnitScale, rotation, geometry],
   );
 
   // pdf.js sizes the text layer from `--total-scale-factor`.
-  const style = { top, width, height, "--total-scale-factor": cssScale } as CSSProperties;
+  const style = { top, width, height, "--total-scale-factor": pdfUnitScale } as CSSProperties;
   // Until the page is re-rendered at a new rotation, the old rendering is turned to match.
   const staleStyle = rendered
     ? rotatedLayerStyle(normalizeRotation(rotation - rendered.rotation), width, height)
@@ -166,20 +169,32 @@ function rotatedLayerStyle(
 }
 
 interface RenderedPage {
-  textLayer: TextLayer;
+  /** `null` if the page's text couldn't be read. */
+  textLayer: TextLayer | null;
   /** The viewer rotation the layers on screen were rendered at. */
   rotation: Rotation;
 }
 
+/** The text and link layers on screen, and what they were made from. */
+interface PageLayers extends Pick<
+  PdfPageProps,
+  "document" | "rotation" | "linkService" | "unnamedLinkLabel"
+> {
+  textLayer: TextLayer;
+}
+
 /**
- * Renders the page's canvas and text layer, and re-renders them when the scale changes.
+ * Renders the page's canvas, text and link layers. A new scale only needs a new canvas:
+ * the other layers follow `--total-scale-factor`, and keeping them keeps the user's text
+ * selection and focused link.
  *
  * Rendering waits `renderDelay` ms, so pages that only fly past during fast scrolling
  * never reach the pdf.js worker, and `zoomRenderDelay` ms after a scale change, so the
  * in-between steps of a zoom (wheel, pinch) don't either. The old canvas
  * stays on screen (stretched, or turned after a rotation) until the new one is ready, so
  * zooming and rotating never flash blank. The canvas, text and link layers are swapped
- * in together, so they never show different orientations.
+ * in together, so they never show different orientations. A page whose text or links can't
+ * be read is shown without them.
  *
  * Returns the current text layer and its rotation once it has rendered.
  */
@@ -197,10 +212,12 @@ function useRenderedPage(
     renderDelay,
     zoomRenderDelay,
     maxCanvasPixels,
+    pixelRatio,
     linkService,
     unnamedLinkLabel,
   } = props;
   const [rendered, setRendered] = useState<RenderedPage | null>(null);
+  const layers = useRef<PageLayers | null>(null);
   const lastScale = useRef<number | null>(null);
 
   useEffect(() => {
@@ -215,28 +232,56 @@ function useRenderedPage(
       signal.throwIfAborted();
 
       const viewport = page.getViewport({ scale: cssScale, rotation: page.rotate + rotation });
-      const [canvas, text, annotationLayerElement] = await Promise.all([
+      const kept = layers.current;
+      if (
+        kept?.document === doc &&
+        kept.rotation === rotation &&
+        kept.linkService === linkService &&
+        kept.unnamedLinkLabel === unnamedLinkLabel
+      ) {
+        showCanvas(await renderCanvas(page, viewport));
+        kept.textLayer.update({ viewport }); // fine-tunes the text's width at this size
+        return;
+      }
+
+      const [canvas, text, links] = await Promise.all([
         renderCanvas(page, viewport),
-        renderTextLayer(pdfjs, page, viewport),
-        renderAnnotationLayer(pdfjs, page, viewport),
+        renderTextLayer(pdfjs, page, viewport).catch(reportMissingLayer),
+        renderAnnotationLayer(pdfjs, page, viewport).catch(reportMissingLayer),
       ]);
       signal.throwIfAborted();
 
-      // Swap everything in at once, freeing the canvas it replaces.
-      const canvasHost = canvasHostRef.current;
-      if (canvasHost) {
-        releaseCanvasesIn(canvasHost);
-        canvasHost.replaceChildren(canvas);
+      // Swap everything in at once.
+      showCanvas(canvas);
+      textHostRef.current?.replaceChildren(...(text ? [text.element] : []));
+      annotationHostRef.current?.replaceChildren(...(links ? [links] : []));
+      layers.current = text && {
+        document: doc,
+        rotation,
+        linkService,
+        unnamedLinkLabel,
+        textLayer: text.layer,
+      };
+      // Synchronously, so the stale-rotation transform comes off in the same frame.
+      flushSync(() => setRendered({ textLayer: text?.layer ?? null, rotation }));
+      // Measures the text each link covers, so both layers must be in place.
+      if (links) nameLinks(links, text?.element ?? null, unnamedLinkLabel);
+    }
+
+    /** Puts the canvas on the page, freeing the one it replaces. */
+    function showCanvas(canvas: HTMLCanvasElement): void {
+      const host = canvasHostRef.current;
+      if (host) {
+        releaseCanvasesIn(host);
+        host.replaceChildren(canvas);
       }
       pendingCanvas = undefined;
-      textHostRef.current?.replaceChildren(text.element);
-      if (annotationLayerElement)
-        annotationHostRef.current?.replaceChildren(annotationLayerElement);
-      else annotationHostRef.current?.replaceChildren();
-      // Synchronously, so the stale-rotation transform comes off in the same frame.
-      flushSync(() => setRendered({ textLayer: text.layer, rotation }));
-      // Measures the text each link covers, so both layers must be in place.
-      if (annotationLayerElement) nameLinks(annotationLayerElement, text.element, unnamedLinkLabel);
+    }
+
+    /** The page is still worth showing without its text or its links. */
+    function reportMissingLayer(error: unknown): null {
+      if (!signal.aborted && !isCancellation(error)) console.error(error);
+      return null;
     }
 
     async function renderAnnotationLayer(
@@ -289,7 +334,7 @@ function useRenderedPage(
       page: PDFPageProxy,
       viewport: PageViewport,
     ): Promise<HTMLCanvasElement> {
-      const { canvas, transform } = createPageCanvas(viewport, maxCanvasPixels);
+      const { canvas, transform } = createPageCanvas(viewport, maxCanvasPixels, pixelRatio);
       pendingCanvas = canvas;
       renderTask = page.render({ canvas, viewport, transform });
       await renderTask.promise;
@@ -315,6 +360,7 @@ function useRenderedPage(
       pendingTextLayer = layer;
       await layer.render();
       signal.throwIfAborted();
+      pendingTextLayer = undefined;
       return { element: container, layer };
     }
 
@@ -340,6 +386,7 @@ function useRenderedPage(
     renderDelay,
     zoomRenderDelay,
     maxCanvasPixels,
+    pixelRatio,
     linkService,
     unnamedLinkLabel,
     canvasHostRef,
