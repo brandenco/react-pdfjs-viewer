@@ -91,6 +91,14 @@ export const PageNavigation: Story = {
 
     // The "of 40" next to the field is part of its description.
     await expect(pageField).toHaveAccessibleDescription("of 40");
+
+    // Leaving the field empty, or with something that isn't a page number, goes nowhere.
+    await userEvent.clear(pageField);
+    await userEvent.tab();
+    await expect(pageField).toHaveValue("2");
+    await userEvent.clear(pageField);
+    await userEvent.type(pageField, "0x10{Enter}");
+    await expect(pageField).toHaveValue("2");
   },
 };
 

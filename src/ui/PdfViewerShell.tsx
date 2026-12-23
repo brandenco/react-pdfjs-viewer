@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from "react";
 
+import { usePdfViewerStore } from "../headless/context.tsx";
 import { useFindShortcut } from "../headless/use-find-shortcut.ts";
 
 /** What the shell shares with the UI components inside it. */
@@ -51,7 +52,14 @@ export function PdfViewerShell(props: PdfViewerShellProps): ReactNode {
   const rootRef = useRef<HTMLDivElement>(null);
   const sidebarId = useId();
   const searchBarId = useId();
-  useFindShortcut(rootRef);
+  const store = usePdfViewerStore();
+  useFindShortcut(rootRef, () => {
+    store.setSearchOpen(true);
+    // A bar that opens focuses its field; one that's already open needs it done here.
+    const input = rootRef.current?.querySelector<HTMLInputElement>(".rpv-search-bar input");
+    input?.focus();
+    input?.select();
+  });
 
   const shell = useMemo(
     () => ({ sidebarId, searchBarId, searchShortcut: FIND_SHORTCUT, rootRef }),

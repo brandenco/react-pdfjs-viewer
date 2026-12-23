@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type { PagePosition } from "../../src/core/navigation.ts";
 import { PdfViewerStore, type PageScroller } from "../../src/core/store.ts";
@@ -123,6 +123,35 @@ describe("PdfViewerStore", () => {
     expect(store.getState().currentPage).toBe(6);
     await expect(store.goToDestination("nowhere")).resolves.toBe(false);
     close();
+  });
+
+  test("a search is in the state right away, before the search code has loaded", async () => {
+    const store = new PdfViewerStore();
+    const close = await load(store, makePdf({ pageCount: 4, milestoneEvery: 2 }));
+    const done = store.search("Milestone", { caseSensitive: true });
+    expect(store.getState().search).toMatchObject({
+      query: "Milestone",
+      options: { caseSensitive: true },
+      status: "searching",
+    });
+    await done;
+    expect(store.getState().search).toMatchObject({ query: "Milestone", status: "done" });
+    close();
+  });
+
+  test("a listener that throws doesn't stop the others, or the document from opening", async () => {
+    const reported = vi.fn<(error: unknown) => void>();
+    vi.stubGlobal("reportError", reported);
+    const store = new PdfViewerStore();
+    const failure = new Error("app bug");
+    store.subscribe(() => {
+      if (store.getState().document) throw failure;
+    });
+    const close = await load(store, makePdf({ pageCount: 2 }));
+    expect(store.getState()).toMatchObject({ status: "ready", error: null, numPages: 2 });
+    expect(reported).toHaveBeenCalledWith(failure);
+    close();
+    vi.unstubAllGlobals();
   });
 
   test("closing the search bar clears the search", async () => {

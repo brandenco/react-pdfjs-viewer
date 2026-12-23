@@ -9,7 +9,7 @@
  */
 export function nameLinks(
   annotationLayer: HTMLElement,
-  textLayer: HTMLElement,
+  textLayer: HTMLElement | null,
   unnamedLabel: string,
 ): void {
   const links = [...annotationLayer.querySelectorAll<HTMLAnchorElement>("a[href]")].filter(
@@ -17,7 +17,7 @@ export function nameLinks(
   );
   if (links.length === 0) return;
 
-  const words = [...textLayer.querySelectorAll("span")]
+  const words = [...(textLayer?.querySelectorAll("span") ?? [])]
     .filter((span) => span.childElementCount === 0 && span.textContent.trim() !== "")
     .map((span) => ({ text: span.textContent.trim(), box: span.getBoundingClientRect() }));
 

@@ -103,3 +103,28 @@ export const AutoWidth: Story = {
     });
   },
 };
+
+/** The accessible name of the first thumbnail in view. */
+function firstInView(list: HTMLElement): string | null | undefined {
+  const listTop = list.getBoundingClientRect().top;
+  return [...list.querySelectorAll("button")]
+    .find((thumbnail) => thumbnail.getBoundingClientRect().bottom > listTop)
+    ?.getAttribute("aria-label");
+}
+
+/** Resizing the list keeps the thumbnails the user scrolled to, not the current page's. */
+export const KeepsScrollPosition: Story = {
+  args: { thumbnails: { width: "auto" } },
+  async play({ canvas, canvasElement }) {
+    await canvas.findByRole("button", { name: "Page 1" }, { timeout: 20_000 });
+    const list = canvasElement.querySelector<HTMLElement>(".rpv-thumbnails")!;
+    const before = measure(canvasElement);
+    list.scrollTop = 4000;
+    await waitFor(() => expect(firstInView(list)).toMatch(/^Page 1\d$/));
+    const wasFirst = firstInView(list);
+
+    list.style.width = "260px";
+    await waitFor(() => expect(measure(canvasElement).image).toBeGreaterThan(before.image));
+    await expect(firstInView(list)).toBe(wasFirst);
+  },
+};

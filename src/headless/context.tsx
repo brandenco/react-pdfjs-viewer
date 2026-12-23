@@ -130,14 +130,17 @@ export function PdfViewerProvider(props: PdfViewerProviderProps): ReactNode {
   useEffect(() => {
     let previous = store.getState();
     return store.subscribe(() => {
+      const last = previous;
       const next = store.getState();
-      if (next.document && next.document !== previous.document) {
+      // First: a callback that throws, or that changes the state itself (going to a page,
+      // say), must not be called again for the same document.
+      previous = next;
+      if (next.document && next.document !== last.document) {
         onDocumentLoad.current?.(next.document);
       }
-      if (next.error && next.error !== previous.error) {
+      if (next.error && next.error !== last.error) {
         onError.current?.(next.error);
       }
-      previous = next;
     });
   }, [store, onDocumentLoad, onError]);
 

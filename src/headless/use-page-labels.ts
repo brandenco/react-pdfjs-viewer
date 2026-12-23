@@ -10,7 +10,7 @@ export interface PageLabels {
   labels: readonly string[] | null;
   /** The label for a 1-based page number: its label if it has one, else the number. */
   labelOf: (pageNumber: number) => string;
-  /** The 1-based page a label (or, failing that, a page number) refers to, or `null`. */
+  /** The 1-based page a label (or, failing that, a page number) refers to; `null` if neither. */
   pageNumberOf: (label: string) => number | null;
 }
 
@@ -25,10 +25,10 @@ export function usePageLabels(): PageLabels {
   );
   const pageNumberOf = useCallback(
     (label: string) => {
-      const fromLabel = labels ? pageNumberForLabel(labels, label) : null;
-      if (fromLabel !== null) return fromLabel;
-      const number = Number(label.trim());
-      return Number.isInteger(number) ? number : null;
+      const wanted = label.trim();
+      if (wanted === "") return null; // pages without a label have an empty one
+      const fromLabel = labels ? pageNumberForLabel(labels, wanted) : null;
+      return fromLabel ?? (/^\d+$/.test(wanted) ? Number(wanted) : null);
     },
     [labels],
   );

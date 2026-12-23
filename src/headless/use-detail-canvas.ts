@@ -6,7 +6,6 @@ import { useEffect, useRef, type RefObject } from "react";
 import type { Rotation } from "../core/types.ts";
 import {
   detailRegion,
-  devicePixelRatio,
   isCancellation,
   regionContains,
   releaseCanvas,
@@ -23,6 +22,8 @@ export interface DetailCanvasOptions {
   width: number;
   height: number;
   maxCanvasPixels: number;
+  /** The screen's device pixel ratio. */
+  pixelRatio: number;
   renderDelay: number;
   zoomRenderDelay: number;
 }
@@ -43,7 +44,7 @@ export function useDetailCanvas(
   options: DetailCanvasOptions,
 ): void {
   const { document: doc, pageIndex, cssScale, rotation, width, height, maxCanvasPixels } = options;
-  const { renderDelay, zoomRenderDelay } = options;
+  const { pixelRatio, renderDelay, zoomRenderDelay } = options;
   const lastScale = useRef<number | null>(null);
 
   // A detail canvas for another page orientation is in the wrong place: drop it.
@@ -63,9 +64,8 @@ export function useDetailCanvas(
     const container = pageElement?.closest<HTMLElement>(".rpv-pages");
     if (!pageElement || !host || !container) return;
 
-    const outputScale = devicePixelRatio();
     const delay = renderDelayFor(lastScale, cssScale, renderDelay, zoomRenderDelay);
-    if (width * height * outputScale * outputScale <= maxCanvasPixels) {
+    if (width * height * pixelRatio * pixelRatio <= maxCanvasPixels) {
       // The whole-page canvas is sharp at this scale; a detail canvas would only cover it.
       // Wait the same delay as the whole-page canvas, so the old detail stays until then.
       const timer = setTimeout(() => {
@@ -98,7 +98,7 @@ export function useDetailCanvas(
     function update(): void {
       const visible = visibleRegion();
       if (!visible || (rendered && regionContains(rendered, visible))) return;
-      const region = detailRegion(visible, { width, height }, maxCanvasPixels, outputScale);
+      const region = detailRegion(visible, { width, height }, maxCanvasPixels, pixelRatio);
       render(region).catch((error: unknown) => {
         if (!signal.aborted && !isCancellation(error)) console.error(error);
       });
@@ -119,7 +119,7 @@ export function useDetailCanvas(
 
       // The region at the screen's density, unless that's over the cap.
       const scale = Math.min(
-        outputScale,
+        pixelRatio,
         Math.sqrt(maxCanvasPixels / (region.width * region.height)),
       );
       const canvas = document.createElement("canvas");
@@ -187,6 +187,7 @@ export function useDetailCanvas(
     width,
     height,
     maxCanvasPixels,
+    pixelRatio,
     renderDelay,
     zoomRenderDelay,
   ]);

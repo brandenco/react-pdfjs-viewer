@@ -2,6 +2,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 
 import { filenameFromSource, readPageGeometries, toInitSource } from "./document.ts";
 import { saveAsFile } from "./download.ts";
+import { loadOnce } from "./load-once.ts";
 import {
   resolveDestination,
   type PagePosition,
@@ -16,6 +17,7 @@ import {
   type PageGeometry,
 } from "./page-geometry.ts";
 import { loadPdfjs } from "./pdfjs.ts";
+import { reportUncaught } from "./runtime.ts";
 // Type-only, so it adds no static dependency: the module itself is imported on demand.
 import type * as SearchModuleTypes from "./search.ts";
 import { extractPageText, type PageText } from "./text.ts";
@@ -85,11 +87,16 @@ export interface PageScroller {
   getPagePadding(): number;
 }
 
+/** A highlighted element or text range. */
+type HighlightTarget = Parameters<PageScroller["scrollToRect"]>[0];
+
 /** Store methods used by the library's own components. Not exported from the package. */
 export interface StoreInternals {
-  /** Whether a freshly rendered highlight for `match` should be scrolled into view. */
-  takeMatchToReveal(match: SearchMatch): boolean;
-  scrollIntoView(target: { getBoundingClientRect(): DOMRect }): void;
+  /**
+   * The active match is now highlighted at `target`: scrolls it into view if that's what
+   * `setActiveMatch` is waiting for. Returns a function to call when the highlight goes.
+   */
+  activeMatchShown(match: SearchMatch, target: HighlightTarget): () => void;
 }
 
 const EMPTY_SEARCH: SearchState = {
@@ -133,6 +140,8 @@ export class PdfViewerStore {
   #searchController: AbortController | null = null;
   /** The match the next rendered highlight should scroll into view. */
   #matchToReveal: SearchMatch | null = null;
+  /** The active match's highlight, while its page is rendered. */
+  #shownMatch: { match: SearchMatch; target: HighlightTarget } | null = null;
   #filename: string | undefined;
   #sourceFilename: string | undefined;
 
@@ -141,7 +150,7 @@ export class PdfViewerStore {
     this.maxScale = options.maxScale ?? 5;
     this.thumbnails = new ThumbnailCache(options.thumbnailCacheSize ?? 200);
     this.#initialPage = options.initialPage ?? 1;
-    this.#initialZoom = initialZoomOf(options.initialScale);
+    this.#initialZoom = this.#openingZoom(options.initialScale);
 
     this.#state = {
       status: "idle",
@@ -177,7 +186,15 @@ export class PdfViewerStore {
 
   #update(changes: Partial<ViewerState>): void {
     this.#state = { ...this.#state, ...changes };
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      // An app's failing callback must not stop the other listeners, or the action that
+      // made the change (a document that has just loaded, say).
+      try {
+        listener();
+      } catch (error) {
+        reportUncaught(error);
+      }
+    }
   }
 
   #updateSearch(changes: Partial<SearchState>): void {
@@ -203,7 +220,7 @@ export class PdfViewerStore {
   ): () => void {
     if (view) {
       this.#initialPage = view.initialPage ?? 1;
-      this.#initialZoom = initialZoomOf(view.initialScale);
+      this.#initialZoom = this.#openingZoom(view.initialScale);
     }
     this.#reset();
     this.#sourceFilename = filenameFromSource(source);
@@ -218,9 +235,8 @@ export class PdfViewerStore {
     });
 
     return () => {
-      attempt.controller.abort();
+      // Otherwise a later load() has already closed it.
       if (this.#currentLoad === attempt) this.#reset();
-      void attempt.loadingTask?.destroy();
     };
   }
 
@@ -243,13 +259,15 @@ export class PdfViewerStore {
   }
 
   async #showDocument(doc: PDFDocumentProxy, signal: AbortSignal): Promise<void> {
-    // Show the document right away, assuming every page is the size of page 1.
-    // The real sizes are filled in below without blocking.
-    const firstPage = readPageGeometry(await doc.getPage(1));
+    // Show the document right away, assuming every page is the size of the one it opens
+    // at, which a fit zoom fits. The real sizes are filled in below without blocking.
+    const initialPage = clamp(Math.round(this.#initialPage) || 1, 1, doc.numPages);
+    const openingPage = readPageGeometry(
+      await doc.getPage(initialPage).catch(() => doc.getPage(1)), // a damaged page
+    );
     signal.throwIfAborted();
 
-    const initialPage = clamp(Math.round(this.#initialPage), 1, doc.numPages);
-    const pageGeometries = Array.from({ length: doc.numPages }, () => firstPage);
+    const pageGeometries = Array.from({ length: doc.numPages }, () => openingPage);
     this.#update({
       status: "ready",
       document: doc,
@@ -261,7 +279,7 @@ export class PdfViewerStore {
     this.#applyZoomPreset();
     if (initialPage > 1) this.#scrollTo({ pageIndex: initialPage - 1 });
 
-    for await (const batch of readPageGeometries(doc)) {
+    for await (const batch of readPageGeometries(doc, () => this.#state.currentPage)) {
       if (signal.aborted) return;
       this.#updatePageGeometries(batch);
     }
@@ -282,12 +300,14 @@ export class PdfViewerStore {
 
   /** Back to "no document". Cursor mode and the sidebar are user preferences, so they stay. */
   #reset(): void {
-    this.#currentLoad?.controller.abort();
+    const closing = this.#currentLoad;
+    closing?.controller.abort();
     this.#currentLoad = null;
     this.#searchController?.abort();
     this.#searchController = null;
     this.#pageTextCache = new Map();
     this.#matchToReveal = null;
+    this.#shownMatch = null;
     this.#pendingTarget = null;
     this.thumbnails.clear();
 
@@ -303,6 +323,7 @@ export class PdfViewerStore {
       rotation: 0,
       search: EMPTY_SEARCH,
     });
+    void closing?.loadingTask?.destroy();
   }
 
   // ---------------------------------------------------------------------------
@@ -312,7 +333,7 @@ export class PdfViewerStore {
   /** Scrolls to a 1-based page number (clamped to the document). */
   goToPage(pageNumber: number): void {
     const { numPages } = this.#state;
-    if (numPages === 0) return;
+    if (numPages === 0 || Number.isNaN(pageNumber)) return;
 
     const page = clamp(Math.round(pageNumber), 1, numPages);
     this.#scrollTo({ pageIndex: page - 1 });
@@ -391,7 +412,18 @@ export class PdfViewerStore {
     this.#applyZoomPreset();
   }
 
+  /** The zoom a document opens at. A fit preset is applied once the page can be measured. */
+  #openingZoom(initialScale: number | ZoomPreset = "page-fit"): {
+    scale: number;
+    zoomMode: ZoomMode;
+  } {
+    if (typeof initialScale !== "number") return { scale: 1, zoomMode: initialScale };
+    if (Number.isNaN(initialScale)) return this.#openingZoom();
+    return { scale: clamp(initialScale, this.minScale, this.maxScale), zoomMode: "custom" };
+  }
+
   #setScale(scale: number, zoomMode: ZoomMode): void {
+    if (Number.isNaN(scale)) return;
     const clamped = clamp(scale, this.minScale, this.maxScale);
     if (clamped !== this.#state.scale || zoomMode !== this.#state.zoomMode) {
       this.#update({ scale: clamped, zoomMode });
@@ -402,8 +434,9 @@ export class PdfViewerStore {
   #applyZoomPreset(): void {
     const { zoomMode, pageSizes, currentPage } = this.#state;
     const page = pageSizes[currentPage - 1];
+    if (zoomMode === "custom" || !page) return;
     const viewport = this.#scroller?.getViewportSize();
-    if (zoomMode === "custom" || !page || !viewport) return;
+    if (!viewport) return;
     if (viewport.width <= 0 || viewport.height <= 0) return; // not laid out yet
 
     const padding = this.#scroller?.getPagePadding() ?? 0;
@@ -416,6 +449,7 @@ export class PdfViewerStore {
 
   /** Rotates every page to `degrees` clockwise (a multiple of 90; others are rounded). */
   setRotation(degrees: number): void {
+    if (!Number.isFinite(degrees)) return;
     const rotation = normalizeRotation(degrees);
     if (rotation === this.#state.rotation) return;
 
@@ -498,14 +532,31 @@ export class PdfViewerStore {
     this.#searchController = controller;
     this.#matchToReveal = null;
 
-    const { buildSearchRegExp, pickFirstActiveMatch, scanPages } = await loadSearch();
-    if (controller.signal.aborted) return; // a newer search, or a cleared one, took over
-
     const resolvedOptions = {
       caseSensitive: options.caseSensitive ?? false,
       wholeWord: options.wholeWord ?? false,
       matchDiacritics: options.matchDiacritics ?? false,
     };
+    // Before anything async, so a search field that appears meanwhile shows this query
+    // instead of searching for its own empty one.
+    const canSearch = this.#state.document !== null && query.trim() !== "";
+    this.#update({
+      search: {
+        ...EMPTY_SEARCH,
+        query,
+        options: resolvedOptions,
+        status: canSearch ? "searching" : "idle",
+      },
+    });
+
+    const { buildSearchRegExp, pickFirstActiveMatch, scanPages } = await loadSearch().catch(
+      (error: unknown) => {
+        if (!controller.signal.aborted) this.#updateSearch({ status: "idle" });
+        throw error;
+      },
+    );
+    if (controller.signal.aborted) return; // a newer search, or a cleared one, took over
+
     const regex = buildSearchRegExp(query, resolvedOptions);
     const doc = this.#state.document;
     if (!regex || !doc) {
@@ -562,6 +613,11 @@ export class PdfViewerStore {
     if (!match) return;
 
     this.#updateSearch({ activeIndex: index });
+    // Already highlighted (the only result, say): no new highlight will come to scroll to.
+    if (this.#shownMatch?.match === match) {
+      this.#scroller?.scrollToRect(this.#shownMatch.target);
+      return;
+    }
     this.#matchToReveal = match;
     this.goToPage(match.pageIndex + 1);
   }
@@ -625,38 +681,32 @@ export class PdfViewerStore {
   // Internals used by the library's own components (see `storeInternals`)
   // ---------------------------------------------------------------------------
 
-  /** True exactly once for the match that `setActiveMatch` asked to scroll to. */
-  #takeMatchToReveal(match: SearchMatch): boolean {
-    if (this.#matchToReveal !== match) return false;
-    this.#matchToReveal = null;
-    return true;
-  }
-
-  #scrollIntoView(target: { getBoundingClientRect(): DOMRect }): void {
-    this.#scroller?.scrollToRect(target);
+  #activeMatchShown(match: SearchMatch, target: HighlightTarget): () => void {
+    const shown = { match, target };
+    this.#shownMatch = shown;
+    if (this.#matchToReveal === match) {
+      this.#matchToReveal = null;
+      this.#scroller?.scrollToRect(target);
+    }
+    return () => {
+      if (this.#shownMatch === shown) this.#shownMatch = null;
+    };
   }
 
   static {
     // A static block can reach `#private` members. This gives the library's components
     // access to them without making them part of the public class.
     getInternals = (store) => ({
-      takeMatchToReveal: (match) => store.#takeMatchToReveal(match),
-      scrollIntoView: (target) => store.#scrollIntoView(target),
+      activeMatchShown: (match, target) => store.#activeMatchShown(match, target),
     });
   }
 }
-
-type SearchModule = typeof SearchModuleTypes;
-let searchModule: Promise<SearchModule> | null = null;
 
 /**
  * The search code (matching, text normalization) is loaded on the first search, so
  * viewers that never search don't download it. Like pdf.js, it's a separate chunk.
  */
-function loadSearch(): Promise<SearchModule> {
-  searchModule ??= import("./search.ts");
-  return searchModule;
-}
+const loadSearch: () => Promise<typeof SearchModuleTypes> = loadOnce(() => import("./search.ts"));
 
 /** Page sizes at scale 1, with each page's own rotation and the viewer's applied. */
 function sizesOf(geometries: readonly PageGeometry[], rotation: Rotation): readonly PageSize[] {
@@ -664,15 +714,6 @@ function sizesOf(geometries: readonly PageGeometry[], rotation: Rotation): reado
     const { width, height } = pageSizeOf(geometry);
     return rotation % 180 === 0 ? { width, height } : { width: height, height: width };
   });
-}
-
-function initialZoomOf(initialScale: number | ZoomPreset = "page-fit"): {
-  scale: number;
-  zoomMode: ZoomMode;
-} {
-  return typeof initialScale === "number"
-    ? { scale: initialScale, zoomMode: "custom" }
-    : { scale: 1, zoomMode: initialScale };
 }
 
 function toError(error: unknown): Error {

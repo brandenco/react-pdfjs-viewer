@@ -2,6 +2,7 @@
 
 import type { ReactNode, RefObject } from "react";
 
+import { isCancellation } from "../headless/canvas.ts";
 import { useActionErrorReporter, usePdfViewerState } from "../headless/context.tsx";
 import { useDownload, useRotation, useSearch, useSidebar } from "../headless/hooks.ts";
 import { useFullscreen } from "../headless/use-fullscreen.ts";
@@ -118,7 +119,9 @@ export function PrintButton(props: StyleProps): ReactNode {
       disabled={!canPrint || isPrinting}
       aria-busy={isPrinting}
       onClick={() => {
-        print().catch((error: unknown) => reportActionError(error, "print"));
+        print().catch((error: unknown) => {
+          if (!isCancellation(error)) reportActionError(error, "print");
+        });
       }}
     >
       <PrintIcon />

@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type CSSProperties,
   type PointerEvent,
   type ReactNode,
@@ -20,8 +21,10 @@ import type { PdfViewerStore } from "../core/store.ts";
 import type { PageSize } from "../core/types.ts";
 import { wheelZoomFactor } from "../core/zoom.ts";
 import { useLabels, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
+import { createFitViewport } from "./fit-viewport.ts";
 import { PdfPage, type PageOverlayInfo } from "./PdfPage.tsx";
 import { useHandPan } from "./use-hand-pan.ts";
+import { usePixelRatio } from "./use-pixel-ratio.ts";
 import { useVirtualList } from "./use-virtual-list.ts";
 
 export interface PdfPagesProps {
@@ -99,6 +102,7 @@ export function PdfPages(props: PdfPagesProps): ReactNode {
   const scale = usePdfViewerState((state) => state.scale);
   const cursorMode = usePdfViewerState((state) => state.cursorMode);
   const rotation = usePdfViewerState((state) => state.rotation);
+  const pixelRatio = usePixelRatio();
 
   const linkService = useMemo(
     () => (annotations ? createLinkService(store, { externalLinkTarget }) : null),
@@ -193,6 +197,7 @@ export function PdfPages(props: PdfPagesProps): ReactNode {
               renderDelay={renderDelay}
               zoomRenderDelay={zoomRenderDelay}
               maxCanvasPixels={maxCanvasPixels}
+              pixelRatio={pixelRatio}
               linkService={linkService}
               geometry={pageGeometries[pageIndex]!}
               renderOverlay={renderPageOverlay}
@@ -434,6 +439,15 @@ function usePageScroller(
     gapRef.current = layout.gap;
   }, [layout]);
 
+  const doc = usePdfViewerState((state) => state.document);
+  const zoomMode = usePdfViewerState((state) => state.zoomMode);
+  const [fitViewport] = useState(createFitViewport);
+  useLayoutEffect(() => {
+    fitViewport.reset();
+    // Not read here: another document or zoom mode is what makes the reserved space stale.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [fitViewport, doc, zoomMode]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -452,10 +466,10 @@ function usePageScroller(
         }
         scrollAnchor.save();
       },
-      getViewportSize: () => ({ width: container.clientWidth, height: container.clientHeight }),
+      getViewportSize: () => fitViewport.measure(container),
       getPagePadding: () => gapRef.current,
     });
-  }, [containerRef, store, scrollAnchor]);
+  }, [containerRef, store, scrollAnchor, fitViewport]);
 }
 
 /** Safari's trackpad pinch events. Not in the DOM typings, since only Safari has them. */

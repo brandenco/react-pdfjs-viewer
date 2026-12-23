@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { isCancellation } from "../headless/canvas.ts";
 import { useActionErrorReporter, usePdfViewerState } from "../headless/context.tsx";
 import { useCursorMode, useDownload, useRotation } from "../headless/hooks.ts";
 import { useFullscreen } from "../headless/use-fullscreen.ts";
@@ -146,7 +147,9 @@ function Menu(props: StyleProps): ReactNode {
             labels.print,
             <PrintIcon />,
             () => {
-              print().catch((error: unknown) => reportActionError(error, "print"));
+              print().catch((error: unknown) => {
+                if (!isCancellation(error)) reportActionError(error, "print");
+              });
             },
             !canPrint || isPrinting,
           )}

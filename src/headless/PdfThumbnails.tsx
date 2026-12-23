@@ -4,6 +4,7 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   memo,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   type CSSProperties,
@@ -11,13 +12,14 @@ import {
   type RefObject,
 } from "react";
 
-import { computeListLayout, indexesIn, type ListLayout } from "../core/layout.ts";
+import { computeListLayout, indexesIn, itemIndexAt, type ListLayout } from "../core/layout.ts";
 import type { PdfViewerStore } from "../core/store.ts";
 import type { Rotation } from "../core/types.ts";
-import { devicePixelRatio, releaseCanvas } from "./canvas.ts";
+import { releaseCanvas } from "./canvas.ts";
 import { useLabels, usePdfViewerState, usePdfViewerStore } from "./context.tsx";
 import { useContentWidth } from "./use-content-width.ts";
 import { usePageLabels } from "./use-page-labels.ts";
+import { usePixelRatio } from "./use-pixel-ratio.ts";
 import { useVirtualList } from "./use-virtual-list.ts";
 
 /** What `thumbnailClassName` and `thumbnailStyle` functions get for each thumbnail. */
@@ -69,6 +71,7 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
   const pageSizes = usePdfViewerState((state) => state.pageSizes);
   const currentPage = usePdfViewerState((state) => state.currentPage);
   const rotation = usePdfViewerState((state) => state.rotation);
+  const pixelRatio = usePixelRatio();
   const { labelOf } = usePageLabels();
   const labels = useLabels();
   const containerRef = useRef<HTMLElement>(null);
@@ -85,7 +88,12 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
     return computeListLayout(width > 0 ? pageSizes.length : 0, thumbnailHeight, gap);
   }, [pageSizes, width, gap]);
 
-  const visibleThumbnails = useVirtualList(containerRef, layout, { overscan });
+  const visibleThumbnails = useVirtualList(containerRef, layout, {
+    overscan,
+    onLayoutChange(previous, next, container) {
+      if (previous?.count === next.count) keepPlace(container, previous, next, currentPage - 1);
+    },
+  });
   useKeepInView(containerRef, layout, currentPage - 1);
 
   return (
@@ -131,6 +139,7 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
                 style={
                   typeof thumbnailStyle === "function" ? thumbnailStyle(state) : thumbnailStyle
                 }
+                pixelRatio={pixelRatio}
                 renderDelay={renderDelay}
               />
             );
@@ -140,24 +149,56 @@ export function PdfThumbnails(props: PdfThumbnailsProps): ReactNode {
   );
 }
 
-/** Scrolls the list so the given item is visible, centering it if it was off-screen. */
+/**
+ * Keeps the same thumbnails in view when their sizes change (page sizes loading, a wider
+ * list): the current page's if it's in view, otherwise wherever the user scrolled to.
+ */
+function keepPlace(
+  container: HTMLElement,
+  previous: ListLayout,
+  next: ListLayout,
+  currentIndex: number,
+): void {
+  if (next.count === 0) return;
+  const { scrollTop } = container;
+  const anchor = isInView(container, previous, currentIndex)
+    ? currentIndex
+    : itemIndexAt(previous, scrollTop);
+  container.scrollTop = next.tops[anchor]! + scrollTop - previous.tops[anchor]!;
+}
+
+/** Whether the item is entirely in view. */
+function isInView(container: HTMLElement, layout: ListLayout, index: number): boolean {
+  const { scrollTop, clientHeight } = container;
+  const top = layout.tops[index]!;
+  return top >= scrollTop && top + layout.heights[index]! <= scrollTop + clientHeight;
+}
+
+/**
+ * Scrolls the list to the given item when that changes, centering it if it was
+ * off-screen. Not when only the layout does: the user may have scrolled elsewhere.
+ */
 function useKeepInView(
   containerRef: RefObject<HTMLElement | null>,
   layout: ListLayout,
   index: number,
 ): void {
+  const layoutRef = useRef(layout);
+  useLayoutEffect(() => {
+    layoutRef.current = layout;
+  });
+
+  const isLaidOut = index < layout.count;
   useEffect(() => {
     const container = containerRef.current;
-    const top = layout.tops[index];
-    const height = layout.heights[index];
-    if (!container || top === undefined || height === undefined) return;
+    if (!container || !isLaidOut) return;
 
-    const isAboveView = top < container.scrollTop;
-    const isBelowView = top + height > container.scrollTop + container.clientHeight;
-    if (isAboveView || isBelowView) {
-      container.scrollTop = top - (container.clientHeight - height) / 2;
+    const current = layoutRef.current;
+    if (!isInView(container, current, index)) {
+      container.scrollTop =
+        current.tops[index]! - (container.clientHeight - current.heights[index]!) / 2;
     }
-  }, [containerRef, layout, index]);
+  }, [containerRef, isLaidOut, index]);
 }
 
 interface ThumbnailProps {
@@ -176,6 +217,8 @@ interface ThumbnailProps {
   /** The app's class and inline styles for the button. */
   className: string | undefined;
   style: CSSProperties | undefined;
+  /** The screen's device pixel ratio. */
+  pixelRatio: number;
   renderDelay: number;
 }
 
@@ -217,35 +260,48 @@ const Thumbnail = memo(function Thumbnail(props: ThumbnailProps) {
 /**
  * Draws the page into the thumbnail canvas: from the store's cache when it has been
  * rendered before, otherwise by rendering it (after `renderDelay`) and caching the result.
+ * When only the size changes, the old image stays, stretched, until the new one is ready.
  */
 function useThumbnailImage(
   props: ThumbnailProps,
   canvasRef: RefObject<HTMLCanvasElement | null>,
 ): void {
-  const { store, document: doc, pageIndex, rotation, width, renderDelay } = props;
+  const { store, document: doc, pageIndex, rotation, width, pixelRatio, renderDelay } = props;
+  const pixelWidth = Math.round(width * pixelRatio);
+
+  // An image of another document, page or orientation is wrong, not just the wrong size.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => {
+      if (canvas) releaseCanvas(canvas);
+    };
+    // Not read here: they're what makes the image wrong.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [canvasRef, doc, pageIndex, rotation]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const cached = store.thumbnails.get(pageIndex, width);
+    const cached = store.thumbnails.get(pageIndex, pixelWidth);
     if (cached) {
       drawBitmap(canvas, cached);
-      return () => releaseCanvas(canvas);
+      return;
     }
 
     const controller = new AbortController();
     const { signal } = controller;
     let renderTask: RenderTask | undefined;
+    const target = document.createElement("canvas");
 
-    async function renderThumbnail(target: HTMLCanvasElement): Promise<void> {
+    async function renderThumbnail(visible: HTMLCanvasElement): Promise<void> {
       const page = await doc.getPage(pageIndex + 1);
       signal.throwIfAborted();
 
       const pageRotation = page.rotate + rotation;
       const pageWidth = page.getViewport({ scale: 1, rotation: pageRotation }).width;
       const viewport = page.getViewport({
-        scale: (width * devicePixelRatio()) / pageWidth,
+        scale: pixelWidth / pageWidth,
         rotation: pageRotation,
       });
       target.width = Math.max(1, Math.floor(viewport.width));
@@ -261,11 +317,13 @@ function useThumbnailImage(
         bitmap.close();
         return;
       }
-      store.thumbnails.set(pageIndex, width, bitmap);
+      store.thumbnails.set(pageIndex, pixelWidth, bitmap);
+      drawBitmap(visible, bitmap);
+      releaseCanvas(target);
     }
 
     const timer = setTimeout(() => {
-      // A cancelled or failed render just leaves the blank placeholder.
+      // A cancelled or failed render just leaves what's there: an older size, or blank.
       renderThumbnail(canvas).catch(() => {});
     }, renderDelay);
 
@@ -273,9 +331,9 @@ function useThumbnailImage(
       controller.abort();
       clearTimeout(timer);
       renderTask?.cancel();
-      releaseCanvas(canvas);
+      releaseCanvas(target);
     };
-  }, [store, doc, pageIndex, rotation, width, renderDelay, canvasRef]);
+  }, [store, doc, pageIndex, rotation, pixelWidth, renderDelay, canvasRef]);
 }
 
 function drawBitmap(canvas: HTMLCanvasElement, bitmap: ImageBitmap): void {
