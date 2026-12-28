@@ -3,7 +3,7 @@
 Until 1.0, a minor release (0.2 → 0.3) may break things; a patch release doesn't. Each
 breaking change is listed under **Changed**.
 
-## Unreleased
+## 0.2.1 - 2026-12-28
 
 ### Fixed
 

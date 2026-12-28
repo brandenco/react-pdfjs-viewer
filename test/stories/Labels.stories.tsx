@@ -119,7 +119,10 @@ export const Translated: Story = {
       "aria-current",
       "page",
     );
-    await expect(canvas.getByRole("group", { name: "Ansicht der Seitenleiste" })).toBeVisible();
+    // The switch is added once the outline has loaded, which can be after the thumbnails.
+    await expect(
+      await canvas.findByRole("group", { name: "Ansicht der Seitenleiste" }),
+    ).toBeVisible();
     await userEvent.click(canvas.getByRole("radio", { name: "Gliederung" }));
     const outline = canvas.getByRole("navigation", { name: "Inhaltsverzeichnis" });
     await expect(
