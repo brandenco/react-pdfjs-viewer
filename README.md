@@ -446,7 +446,7 @@ is 1/72 inch, a CSS px 1/96 inch). That's the same as pdf.js' own
 `PDFViewer.currentScale`, so a scale from pdf.js needs no conversion. It's not 1 CSS px
 per point. To convert PDF points to CSS px, multiply by `scale * 96 / 72`; in a
 [page overlay](#page-overlays-and-custom-cursor-modes), `page.scale` is that product
-already.
+already, times the page's `UserUnit` if it has one.
 
 ### Document and view
 
