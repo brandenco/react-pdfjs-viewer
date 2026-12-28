@@ -39,7 +39,7 @@ export interface PdfPagesProps {
   /**
    * How long to wait after a zoom step before re-rendering pages at the new scale, in ms.
    * Longer than `renderDelay`, because a wheel or pinch zoom is many steps in a row; the
-   * old rendering is shown stretched until then. Default 400.
+   * old rendering is shown stretched until then. Default 200.
    */
   zoomRenderDelay?: number | undefined;
   /**
@@ -83,7 +83,7 @@ export function PdfPages(props: PdfPagesProps): ReactNode {
     gap = 16,
     overscan = 0.5,
     renderDelay = 60,
-    zoomRenderDelay = 400,
+    zoomRenderDelay = 200,
     maxCanvasPixels = 4096 * 4096,
     annotations = true,
     externalLinkTarget = "_blank",

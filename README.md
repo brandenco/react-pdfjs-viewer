@@ -600,7 +600,7 @@ ring), and both take `className` and `style`.
 | `gap`                              | Space between and around pages, in px. Default 16.                                                                           |
 | `overscan`                         | How far past the viewport to render pages, as a fraction of its height. Default 0.5.                                         |
 | `renderDelay`                      | How long a page has to stay in view before it renders, in ms. Default 60.                                                    |
-| `zoomRenderDelay`                  | How long to wait after a zoom step before re-rendering at the new scale, in ms. Default 400.                                 |
+| `zoomRenderDelay`                  | How long to wait after a zoom step before re-rendering at the new scale, in ms. Default 200.                                 |
 | `maxCanvasPixels`                  | Maximum pixels per page canvas (default 4096 × 4096). Past it, the visible part is redrawn at full resolution to stay sharp. |
 | `annotations`                      | `false` skips the link layer.                                                                                                |
 | `externalLinkTarget`               | Where external links open. Default `"_blank"`.                                                                               |
