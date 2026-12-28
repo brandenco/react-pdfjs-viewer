@@ -37,6 +37,7 @@ breaking change is listed under **Changed**.
 ### Performance
 
 - Zooming redraws only the page's canvas, which also keeps the text selection.
+- Pages are sharp sooner after a zoom: `zoomRenderDelay` defaults to 200 ms, not 400.
 - Page sizes load from the current page outwards, so a jump far into a very large
   document settles sooner.
 - Search uses much less memory in documents with non-ASCII text.
